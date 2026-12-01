@@ -62,12 +62,13 @@ export function normalizeCompany(payload, security, now = new Date()) {
   });
   const a = annual[0], z = annual[5];
   const continuous = periods.every(Boolean) && periods.slice(1).every((p, i) => Math.abs(days(periods[i].start, p.end) - 1) <= 7);
+  const continuousFive = periods.slice(0,5).every(Boolean) && periods.slice(1,5).every((p,i) => Math.abs(days(periods[i].start,p.end)-1)<=7);
   const split = Object.entries(facts).some(([tag, value]) => /StockSplit.*(Ratio|Factor)|Stock.*SplitConversionRatio/i.test(tag) && Object.values(value.units || {}).flat().some(f => finite(f.val) && f.val !== 1 && f.end >= (periods[5]?.end || latest) && f.end <= latest));
   const shareRatio = ratio(a?.shares, z?.shares);
   const values = [continuous ? growth(a?.revenue, z?.revenue) : null, continuous ? growth(a?.fcf, z?.fcf) : null,
-    continuous ? mean(annual.slice(0, 5).map(r => r?.roce)) : null, ratio(a?.netDebt, a?.fcf),
+    continuousFive ? mean(annual.slice(0, 5).map(r => r?.roce)) : null, ratio(a?.netDebt, a?.fcf),
     continuous && !split && shareRatio !== null && a.shares > 0 ? shareRatio - 1 : null,
-    continuous ? mean(annual.slice(0, 5).map(r => r?.margin)) : null];
+    continuousFive ? mean(annual.slice(0, 5).map(r => r?.margin)) : null];
   const reasons = [
     'Six exercices consécutifs et chiffres d’affaires strictement positifs nécessaires.',
     'Six exercices consécutifs et FCF aux deux bornes strictement positifs nécessaires.',

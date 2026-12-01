@@ -1,9 +1,16 @@
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { normalizeCompany, parseNasdaq, VERSION } from './sec-fundamentals.mjs';
 const output = resolve(process.env.SEC_OUTPUT || 'data/sec');
 const limit = Math.max(1, Math.min(500, Number(process.env.SEC_BATCH_SIZE) || 250));
-const userAgent = process.env.SEC_USER_AGENT || 'MonPortefeuille/1.0 (contact: https://github.com/tomhanocq1-droid/mon-portefeuille/issues)';
+// SEC asks for a real contact. Reuse an existing repository author privately, never write it to data files.
+let userAgent = process.env.SEC_USER_AGENT;
+if (!userAgent) {
+  const contact = execFileSync('git', ['log', '-50', '--format=%ae'], { encoding: 'utf8' }).split('\n').find(email => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !/noreply|github-actions|bot@/i.test(email));
+  if (!contact) throw Error('Définir le secret SEC_USER_AGENT avec un contact valide pour la SEC.');
+  userAgent = 'MonPortefeuille/1.0 ' + contact;
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function request(url, json = true) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -29,7 +36,7 @@ if (universe.length < 1000) throw Error('Répertoire incomplet : publication ann
 const now = new Date().toISOString();
 const rows = universe.map(security => ({ ...(old.get(security.symbol)?.cik === security.cik ? old.get(security.symbol) : {}), ...security }));
 const priority = new Set(['MSFT', 'AAPL', 'ADBE', 'NVDA', 'GOOGL', 'AMZN', 'META', 'COST', 'AVGO']);
-const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => (a.attemptedAt || '').localeCompare(b.attemptedAt || '') || Number(priority.has(b.symbol)) - Number(priority.has(a.symbol)) - 0).slice(0, limit);
+const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => (a.attemptedAt || '').localeCompare(b.attemptedAt || '') || Number(priority.has(b.symbol)) - Number(priority.has(a.symbol))).slice(0, limit);
 const staged = [];
 for (const row of todo) {
   const data = await request(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(row.cik).padStart(10, '0')}.json`);
