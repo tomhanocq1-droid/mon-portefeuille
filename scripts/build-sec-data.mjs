@@ -1,0 +1,47 @@
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { normalizeCompany, parseNasdaq, VERSION } from './sec-fundamentals.mjs';
+const output = resolve(process.env.SEC_OUTPUT || 'data/sec');
+const limit = Math.max(1, Math.min(500, Number(process.env.SEC_BATCH_SIZE) || 250));
+const userAgent = process.env.SEC_USER_AGENT || 'MonPortefeuille/1.0 (contact: https://github.com/tomhanocq1-droid/mon-portefeuille/issues)';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function request(url, json = true) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await sleep(600); // <2 requests/s, well below SEC's aggregate maximum of 10/s.
+    const r = await fetch(url, { headers: { 'User-Agent': userAgent, Accept: json ? 'application/json' : 'text/plain' }, signal: AbortSignal.timeout(45000) });
+    if (r.ok) return json ? r.json() : r.text();
+    if (r.status === 403 || r.status === 429) throw Error(`Source inaccessible (HTTP ${r.status}). Vérifier SEC_USER_AGENT / accès SEC ; aucune donnée remplacée.`);
+    if (r.status === 404) return null;
+    if (r.status < 500 || attempt === 2) throw Error(`Source indisponible (HTTP ${r.status}).`);
+    await sleep(2000 * (attempt + 1));
+  }
+}
+await mkdir(output, { recursive: true });
+let previous = { companies: [] };
+try { previous = JSON.parse(await readFile(resolve(output, 'index.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+const old = new Map(previous.companies.map(r => [r.symbol, r]));
+// A source failure aborts before any public output changes. No partial catalog replaces good data.
+const listing = await request('https://www.nasdaqtrader.com/dynamic/symdir/nasdaqlisted.txt', false);
+const mapping = await request('https://www.sec.gov/files/company_tickers_exchange.json');
+if (!mapping?.fields || !mapping?.data) throw Error('Correspondance SEC indisponible.');
+const universe = parseNasdaq(listing, mapping);
+if (universe.length < 1000) throw Error('Répertoire incomplet : publication annulée.');
+const now = new Date().toISOString();
+const rows = universe.map(security => ({ ...(old.get(security.symbol)?.cik === security.cik ? old.get(security.symbol) : {}), ...security }));
+const priority = new Set(['MSFT', 'AAPL', 'ADBE', 'NVDA', 'GOOGL', 'AMZN', 'META', 'COST', 'AVGO']);
+const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => (a.attemptedAt || '').localeCompare(b.attemptedAt || '') || Number(priority.has(b.symbol)) - Number(priority.has(a.symbol)) - 0).slice(0, limit);
+const staged = [];
+for (const row of todo) {
+  const data = await request(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(row.cik).padStart(10, '0')}.json`);
+  const result = data ? normalizeCompany(data, { symbol: row.symbol, name: row.name, cik: row.cik, exchange: 'Nasdaq' }) : { ...row, version: VERSION, values: Array(6).fill(null), reasons: Array(6).fill('Aucun état financier SEC disponible.'), status: 'unavailable', source: 'SEC EDGAR', updatedAt: now, annual: [] };
+  staged.push([`${row.symbol}.json`, result]);
+  const { annual, ...summary } = result;
+  Object.assign(row, summary, { attemptedAt: now });
+  console.log(`${row.symbol}: ${row.status}, ${row.values.filter(v => v !== null).length}/6 évaluables`);
+}
+for (const row of rows) if (!row.cik) Object.assign(row, { status: 'unavailable', values: Array(6).fill(null), reasons: Array(6).fill('Correspondance CIK SEC indisponible.'), attemptedAt: now });
+const index = { version: VERSION, generatedAt: now, universeSource: 'Nasdaq Trader nasdaqlisted.txt + SEC company_tickers_exchange.json', sourceDate: listing.match(/File Creation Time: ([^|\r\n]+)/)?.[1] || null, total: rows.length, processed: rows.filter(r => r.attemptedAt).length, ready: rows.filter(r => r.status === 'ready').length, companies: rows };
+for (const [name, data] of [...staged, ['index.json', index]]) {
+  const path = resolve(output, name); await writeFile(path + '.tmp', JSON.stringify(data) + '\n'); await rename(path + '.tmp', path);
+}
+console.log(`SEC : ${todo.length} mises à jour ; ${index.processed}/${index.total} titres examinés.`);
