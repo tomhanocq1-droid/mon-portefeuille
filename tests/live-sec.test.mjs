@@ -1,0 +1,5 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeCompany} from '../scripts/sec-fundamentals.mjs';
+
+test('contrôle sur le dépôt SEC réel Microsoft 2025',async()=>{const {readFile}=await import('node:fs/promises');const fixture=JSON.parse(await readFile(new URL('./fixtures/msft-2025-sec.json',import.meta.url)));const r=normalizeCompany(fixture,{symbol:'MSFT'},new Date('2026-01-01'));assert.equal(r.annual[0].revenue,281724000000);assert.equal(r.annual[0].ebit,128528000000);assert.equal(r.annual[0].fcf,71611000000)});

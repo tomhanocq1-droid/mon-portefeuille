@@ -16,7 +16,7 @@ const fakeState = { trades: [{ uid: 'test-buy', type: 'buy', id: 'TEST', name: '
 const fakeIndex={version:1,total:3,processed:3,generatedAt:'2026-12-01T06:00:00Z',companies:[{symbol:'TEST',name:'Entreprise synthétique de test',cik:1,year:2025,periodEnd:'2025-12-31',attemptedAt:'2026-12-01',values:[.15,.12,.20,2,-.01,.15],reasons:[],status:'ready'},{symbol:'MISS',name:'Données manquantes de test',cik:2,attemptedAt:'2026-12-01',year:2025,periodEnd:'2025-12-31',values:[null,null,null,null,null,null]},{symbol:'FIVE',name:'Cinq critères de test',cik:3,attemptedAt:'2026-12-01',year:2025,periodEnd:'2025-12-31',values:[.15,.12,.20,2,.02,.15]}]};
 try {
  const context = await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true,locale:'fr-FR',timezoneId:'Europe/Paris'});
- const page = await context.newPage(); const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR '+e.message)});page.on('dialog',d=>d.accept());
+ const page = await context.newPage(); const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR '+e.message)});page.on('dialog',d=>d.accept().catch(e=>{if(!page.isClosed())console.error(e)}));
  let fmpRequests=0, calendarRequests=0;
  await context.route(/^https:\/\//,route=>{const url=route.request().url();if(url.includes('financialmodelingprep'))fmpRequests++;if(url.includes('calendar/earnings')){calendarRequests++;return route.fulfill({json:{earningsCalendar:[{symbol:'TEST',date:'2026-12-03',hour:'amc'},{symbol:'FIVE',date:'2026-12-10',hour:'bmo'}]}})}return route.fulfill({status:503,json:{error:'test offline'}})});
  await page.route('**/data/sec/index.json',route=>route.fulfill({json:fakeIndex}));
@@ -48,13 +48,21 @@ try {
  for(const width of [320,393,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'aucun débordement à '+width+'px')}
  check(fmpRequests===0,'aucun appel FMP');check(errors.length===0,'aucune erreur JavaScript : '+errors.join('; '));
 
+ await page.locator('[data-tab="transactions"]').click();
+ const csv=Buffer.from('Date;Heure;Produit;ISIN;Quantité;Cours;Devise;Valeur EUR;Total EUR;ID\n02/01/2025;10:00;Titre de test;US0000000000;3;411,52;EUR;-1.234,56;-1.235,56;test-csv\n');
+ await page.locator('#csv').setInputFiles({name:'degiro-test.csv',mimeType:'text/csv',buffer:csv});await page.locator('#confirmimport').click();
+ const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')).trades.find(t=>t.id==='US0000000000'));
+ check(imported.amount===1234.56&&imported.fee===1&&imported.qty===3,'import DEGIRO : décimales françaises et frais exacts');
+ await page.locator('#csv').setInputFiles({name:'degiro-test.csv',mimeType:'text/csv',buffer:csv});await page.waitForFunction(()=>document.getElementById('preview').textContent.includes('0 nouvelles opérations'));check((await page.locator('#preview').textContent()).includes('0 nouvelles opérations'),'import répété sans doublon');
  await page.locator('[data-tab="settings"]').click();
  const downloadPromise=page.waitForEvent('download');await page.locator('#backup').click();const download=await downloadPromise;const backup=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
  check(!('key' in backup)&&!('fhKey' in backup)&&!('fmpKey' in backup),'export normal sans aucune clé');
  const beforeInvalid=await page.evaluate(()=>localStorage.getItem('mp-v1'));
  await page.locator('#restore').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backup,trades:[{...backup.trades[0],amount:-100}]}))});
+ await page.waitForFunction(()=>document.getElementById('restore').value==='');
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===beforeInvalid,'restauration invalide non destructive');
  await page.locator('#restore').setInputFiles({name:'valid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await page.waitForFunction(()=>document.getElementById('restore').value==='');
  const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
  check(restored.key===fakeState.key&&restored.fhKey===fakeState.fhKey&&restored.fmpKey===fakeState.fmpKey,'restauration valide conserve les trois clés');
  await context.close();

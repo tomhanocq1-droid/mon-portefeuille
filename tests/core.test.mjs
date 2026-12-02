@@ -15,3 +15,5 @@ test('calendrier lundi-dimanche : décembre 2026',()=>{const c=MP.monthCells(202
 test('calendrier février bissextile',()=>assert.equal(MP.monthCells(2024,1).filter(x=>x.inMonth).length,29));
 test('compte à rebours indépendant du changement d’heure',()=>assert.equal(MP.dayDistance('2026-03-30','2026-03-28'),2));
 test('Finnhub : validation, dédoublonnage, statut jamais inventé',()=>{const a=MP.normalizeEvents([{symbol:'msft',date:'2026-01-20',hour:'amc',confirmed:true},{symbol:'MSFT',date:'2026-01-20',hour:'amc'},{symbol:'X',date:'2026-02-30'},{symbol:'<img>',date:'2026-01-20'}]);assert.equal(a.length,1);assert.equal(a[0].status,'unknown');assert.equal(a[0].symbol,'MSFT')});
+
+test('frais des versements/retraits traités comme sorties',()=>{const r=MP.calculate([trade({type:'deposit',qty:0,amount:100,fee:2}),trade({uid:'b',type:'withdraw',qty:0,amount:20,fee:1})]);assert.equal(r.flows,77)});
