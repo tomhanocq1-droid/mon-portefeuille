@@ -49,6 +49,6 @@ Le résultat total affiché reste : gains latents + réalisés + dividendes. Le 
 
 Les tests unitaires couvrent calcul du PRU, ventes, frais, doublons, dates invalides, six ratios, périodes annuelles/trimestrielles, retraitements, unités, données absentes, fractions d’actions et sélection de l’univers.
 
-Les tests navigateur couvrent conservation des données/clés, filtres 5/6 et 6/6, favoris persistants, fiche des ratios, calendrier, compte à rebours, filtres, changement d’année, fréquence réseau et absence de débordement à 320/393/440/1024 px. Des captures sont générées avec les données SEC publiques réelles. Chromium et WebKit sont exécutés dans GitHub Actions sur Ubuntu 24.04 ; cela ne remplace pas un essai sur un iPhone physique.
+Les tests navigateur couvrent conservation des données/clés, filtres 5/6 et 6/6, favoris persistants, fiche des ratios, calendrier, compte à rebours, filtres, changement d’année, fréquence réseau et absence de débordement à 320/393/440/1024 px. Des captures sont générées avec les données SEC publiques réelles. Chromium et WebKit sont exécutés dans GitHub Actions sur Ubuntu 24.04 ; cela ne remplace pas un essai sur un iPhone physique. Le test hors ligne WebKit coupe le serveur HTTP, car son émulation `setOffline` présente un [problème connu avec les service workers](https://github.com/microsoft/playwright/issues/42775).
 
 La branche est proposée en pull request. La production reste inchangée tant que la PR n’est pas fusionnée après validation.
