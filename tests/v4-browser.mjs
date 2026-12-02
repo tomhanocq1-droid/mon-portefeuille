@@ -11,7 +11,7 @@ const portfolio={trades:[{uid:'t1',id:'TEST',name:'Test',date:'2025-01-02',type:
 const row={symbol:'TEST',name:'Entreprise synthétique de test',cik:1,year:2025,periodEnd:'2025-12-31',attemptedAt:'2026-12-01',values:[.15,.12,.20,2,-.01,.15],status:'ready'};
 const detail={...row,version:2,currency:'USD',annual:Array.from({length:10},(_,i)=>({start:`${2025-i}-01-01`,end:`${2025-i}-12-31`,revenue:500e6,netIncome:50e6,eps:5,ebit:80e6,ebitda:100e6,fcf:100e6,netDebt:200e6,cash:50e6,shares:10e6,outstanding:10e6,preferredEquity:0,noncontrolling:0,roce:.2,roe:.25,margin:.2,operatingMargin:.16,netMargin:.1,inputs:{}}))};
 try{
- const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,locale:'fr-FR',timezoneId:'Europe/Paris'});
+ const context=await browser.newContext({viewport:{width:402,height:874},isMobile:true,hasTouch:true,locale:'fr-FR',timezoneId:'Europe/Paris'});
  const page=await context.newPage();const errors=[];const calls=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await context.route(/^https:\/\//,route=>{const u=new URL(route.request().url());calls.push({path:u.pathname,at:Date.now()});
   if(u.pathname==='/quote')return route.fulfill({json:{symbol:'TEST',exchange:'NASDAQ',close:'64',timestamp:now/1000,currency:'USD',percent_change:'1.2'}});
@@ -36,7 +36,7 @@ try{
  check((await page.locator('#dcf-projections').textContent()).includes('80 USD'),'DCF de référence : 80 USD par action');
  await page.locator('#dcf-form [name="confirmed"]').check();await page.locator('#dcf-form button[type="submit"]').click();
  check((await page.locator('#company-heading').textContent()).includes('7/7'),'7/7 seulement après vérification personnelle');
- check(await page.locator('.sensitivity tbody td').count()===25,'matrice de sensibilité 5 × 5');
+ check(await page.locator('.sensitivity tbody td').count()===25,'matrice de sensibilité 5 × 5');await page.screenshot({path:'test-results/dcf-fixture-tests-'+(process.env.BROWSER_ENGINE||'chromium')+'.png'});
  const raw=await page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
  check(JSON.stringify(raw.trades)===JSON.stringify(portfolio.trades),'opérations DEGIRO inchangées');
  check(raw.key===portfolio.key&&raw.fhKey===portfolio.fhKey&&raw.fmpKey===portfolio.fmpKey,'clés inchangées');
@@ -50,7 +50,7 @@ try{
  await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="valuation"]').click();
  check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','hypothèses enregistrées persistantes');
  check(await page.locator('#dcf-form [name="confirmed"]').isChecked(),'validation personnelle persistante');
- for(const width of [320,393,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.getElementById('company-dialog').scrollWidth<=document.getElementById('company-dialog').clientWidth+1),'fiche sans débordement à '+width+'px')}
+ for(const width of [320,393,402,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.getElementById('company-dialog').scrollWidth<=document.getElementById('company-dialog').clientWidth+1),'fiche sans débordement à '+width+'px')}
  await page.locator('[data-company-tab="financials"]').click();check(await page.locator('#financial-metric option').count()===14,'14 indicateurs financiers');
  await page.locator('#financial-metric').selectOption('netIncome');await page.locator('#financial-chart svg').focus();await page.keyboard.press('ArrowLeft');check((await page.locator('#financial-chart .graph-readout').textContent()).includes('2024'),'graphique annuel interactif au clavier');
  await page.locator('[data-company-tab="overview"]').click();await page.locator('#load-chart').click();await page.clock.fastForward(10000);await page.locator('#price-chart svg').waitFor();check(await page.locator('#price-periods button').count()>0,'périodes affichées seulement après réception de l’historique');
