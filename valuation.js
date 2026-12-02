@@ -67,7 +67,7 @@
       reason: 'Ratios sur le dernier exercice annuel, pas TTM. Capitalisation estimée avec les actions de clôture ; EV indisponible si préférentielles ou intérêts minoritaires non renseignés.' };
   }
   function defaults(detail, now = Date.now()) {
-    const a = detail?.annual?.[0], recent = a && now - Date.parse(a.end) <= 550 * DAY;
+    const a = detail?.annual?.[0], age = a ? now - Date.parse(a.end) : Infinity, recent = age >= 0 && age <= 550 * DAY;
     return Object.fromEntries([['pessimistic', .02, .12, .01], ['central', .05, .10, .02], ['optimistic', .08, .09, .025]].map(([key, growth, discount, terminal]) => [key, {
       method: 'fcfe-proxy', fcf: recent && finite(a.fcf) ? a.fcf : null, growth, discount, terminal, years: 5,
       netDebt: recent ? a.netDebt ?? null : null, shares: recent && !detail.shareBasisRisk && !detail.splitDetected ? a.outstanding ?? null : null,

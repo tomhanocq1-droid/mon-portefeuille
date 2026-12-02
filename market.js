@@ -19,7 +19,15 @@
   const pure = { budget, normalizeQuote, normalizeHistory };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
   let queue = Promise.resolve(), memory = {}, pending = new Map();
-  try { const saved = JSON.parse(localStorage.getItem('mp-market-v4')); if (saved && typeof saved === 'object' && !Array.isArray(saved)) memory = saved; } catch { /* disposable cache */ }
+  try {
+    const saved = JSON.parse(localStorage.getItem('mp-market-v4'));
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) for (const [id, entry] of Object.entries(saved)) {
+      if (!entry || !Number.isFinite(entry.at)) continue;
+      const q=entry.data;
+      if (/^quote:[A-Z0-9.-]+$/.test(id) && q && q.symbol===id.slice(6) && Number.isFinite(q.price) && q.price>0 && Number.isFinite(q.at) && q.at>0 && /^[A-Z]{3}$/.test(q.currency)) memory[id]=entry;
+      if (/^history:[A-Z0-9.-]+:(daily|raw|max|intraday)$/.test(id) && Array.isArray(q) && q.length<=5000 && q.every(p=>p && typeof p.date==='string' && Number.isFinite(p.close) && p.close>0 && /^[A-Z]{3}$/.test(p.currency))) memory[id]=entry;
+    }
+  } catch { /* disposable cache */ }
   function persist() {
     const entries = Object.entries(memory).filter(([,v]) => v && Number.isFinite(v.at)).sort((a,b) => b[1].at-a[1].at);
     let bytes = 0; memory = Object.fromEntries(entries.filter(([,v]) => { bytes += JSON.stringify(v).length; return bytes < 1800000; }).slice(0,80));
