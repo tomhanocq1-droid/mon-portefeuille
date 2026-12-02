@@ -1,0 +1,48 @@
+# Mon Portefeuille
+
+PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO connecté, aucune donnée privée transmise au dépôt. L’application fonctionne sans dépendance JavaScript distante.
+
+## Nouveautés de cette branche
+
+- Screener Nasdaq alimenté par les fichiers publics SEC, sans clé FMP.
+- Tri par score, filtres 5/6 et 6/6, recherche, favoris et détails annuels.
+- Calendrier mensuel Finnhub, filtres portefeuille/favoris/marché, compte à rebours et cache de six heures.
+- Interface mobile et navigation à icônes SVG.
+- Validation des opérations/restaurations et protection du stockage local.
+
+## Données SEC
+
+Le workflow **Données publiques SEC** traite jusqu’à 250 titres par jour. Un premier parcours d’environ 3 400 titres prend environ deux semaines à ce rythme ; les données non calculables restent signalées. Il parcourt d’abord les titres non traités, puis les données les plus anciennes après sept jours. La liste provient de Nasdaq Trader ; ETF, instruments de test, warrants, droits, unités, préférentielles et obligations sont exclus. Un titre sans rapprochement SEC reste visible comme indisponible.
+
+Le rythme est inférieur à deux requêtes par seconde ; les refus 403/429 arrêtent la collecte sans publier de résultat incomplet. Les fichiers contiennent seulement des données financières d’entreprises et leur provenance. L’archive globale SEC est aussi disponible, mais son téléchargement complet quotidien serait disproportionné pour cette application ; les requêtes Company Facts par lots sont retenues.
+
+La SEC exige un User-Agent identifié. Le workflow utilise le secret optionnel `SEC_USER_AGENT`, ou le contact déjà présent dans l’historique Git du dépôt (hors adresses de robots). Cette adresse ne figure pas dans les JSON ni dans les journaux du script. Le secret permet de remplacer ce contact sans modifier le code. Aucune clé SEC n’est nécessaire.
+
+Sur le domaine de production, la PWA charge ces JSON publics depuis la branche `main` via GitHub Raw : les mises à jour restent visibles même lorsque les commits automatiques ne déclenchent pas de build Pages. En local, elle lit `data/sec/`. Les données restent disponibles hors ligne après chargement via le service worker ; leur date est toujours visible.
+
+Le dépôt doit rester **public** pour ce mode zéro abonnement : les workflows ne s’exécutent pas sur un dépôt privé. Les runners GitHub standards sont gratuits sur un dépôt public selon la [documentation GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Aucun runner payant ni service tiers payant n’est utilisé. Les captures de test sont conservées trois jours.
+
+La collecte planifiée ne commence sur la branche principale qu’après fusion. GitHub peut retarder une tâche planifiée ou désactiver les tâches d’un dépôt public inactif ; le catalogue affiche sa date et signale un retard. Le workflow peut aussi être lancé manuellement depuis Actions.
+
+## Développement et tests
+
+Node.js 22 ou supérieur :
+
+```sh
+npm ci
+npm test
+npx playwright install chromium webkit
+npm run test:browser
+BROWSER_ENGINE=webkit npm run test:browser
+npm run preview
+```
+
+Les exemples synthétiques sont limités aux tests ; les captures de revue utilisent le catalogue public réel. Ne pas placer d’export DEGIRO, de sauvegarde personnelle ou de clé dans le dépôt.
+
+## Documentation
+
+- [Conventions de calcul](docs/CALCULS.md)
+- [Audit, conservation des données et limites](docs/AUDIT.md)
+- [Faisabilité de l’historique DEGIRO](docs/HISTORIQUE.md)
+
+La mise à jour conserve l’origine de la PWA et `mp-v1`. Ne pas supprimer les données Safari ni réinstaller la PWA pour effectuer une mise à jour.

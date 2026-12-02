@@ -1,0 +1,13 @@
+{
+  "name": "mon-portefeuille",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "data:sec": "node scripts/build-sec-data.mjs",
+    "preview": "node scripts/serve.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.57.0" }
+}

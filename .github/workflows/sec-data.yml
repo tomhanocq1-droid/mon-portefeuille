@@ -1,0 +1,42 @@
+name: Données publiques SEC
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+  push:
+    branches: [codex/sec-screener-calendar]
+    paths: ['scripts/sec-fundamentals.mjs', 'scripts/build-sec-data.mjs', 'tests/sec.test.mjs', '.github/workflows/sec-data.yml']
+permissions:
+  contents: write
+concurrency:
+  group: sec-data-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 50
+      - name: Vérifier les calculs
+        run: node --test tests/*.test.mjs
+      - name: Prétraiter un lot de titres publics
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          SEC_BATCH_SIZE: '250'
+        run: node scripts/build-sec-data.mjs
+      - name: Enregistrer uniquement les données publiques
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/sec
+          if ! git diff --cached --quiet; then
+            git commit -m 'data: actualiser les états financiers SEC [skip ci]'
+            for attempt in 1 2 3; do
+              git pull --rebase origin "$GITHUB_REF_NAME"
+              if git push; then exit 0; fi
+            done
+            exit 1
+          fi

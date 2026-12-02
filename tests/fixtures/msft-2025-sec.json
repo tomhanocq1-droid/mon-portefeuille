@@ -1,0 +1,163 @@
+{
+  "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json",
+  "filing": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+  "facts": {
+    "us-gaap": {
+      "RevenueFromContractWithCustomerExcludingAssessedTax": {
+        "units": {
+          "USD": [
+            {
+              "start": "2024-07-01",
+              "end": "2025-06-30",
+              "val": 281724000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "NetCashProvidedByUsedInOperatingActivities": {
+        "units": {
+          "USD": [
+            {
+              "start": "2024-07-01",
+              "end": "2025-06-30",
+              "val": 136162000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "PaymentsToAcquirePropertyPlantAndEquipment": {
+        "units": {
+          "USD": [
+            {
+              "start": "2024-07-01",
+              "end": "2025-06-30",
+              "val": 64551000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "OperatingIncomeLoss": {
+        "units": {
+          "USD": [
+            {
+              "start": "2024-07-01",
+              "end": "2025-06-30",
+              "val": 128528000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "Assets": {
+        "units": {
+          "USD": [
+            {
+              "end": "2025-06-30",
+              "val": 619003000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "LiabilitiesCurrent": {
+        "units": {
+          "USD": [
+            {
+              "end": "2025-06-30",
+              "val": 141218000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "end": "2025-06-30",
+              "val": 30242000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "WeightedAverageNumberOfSharesOutstandingBasic": {
+        "units": {
+          "shares": [
+            {
+              "start": "2024-07-01",
+              "end": "2025-06-30",
+              "val": 7433000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "LongTermDebtCurrent": {
+        "units": {
+          "USD": [
+            {
+              "end": "2025-06-30",
+              "val": 2999000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      },
+      "LongTermDebtNoncurrent": {
+        "units": {
+          "USD": [
+            {
+              "end": "2025-06-30",
+              "val": 40152000000,
+              "accn": "0000950170-25-100235",
+              "fy": 2025,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-07-30"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
