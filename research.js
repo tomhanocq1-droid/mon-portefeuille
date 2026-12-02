@@ -2,6 +2,8 @@
 s.research ??= {}; s.watch ??= []; s.manualEvents ??= [];
 $('fmp-key').value = s.fmpKey || ''; $('fh-key').value = s.fhKey || '';
 $('research-save').onclick = () => { try { const next = { ...s, fmpKey: $('fmp-key').value.trim(), fhKey: $('fh-key').value.trim() }; save(next); s = next; alert('Clés enregistrées sur cet appareil.'); document.dispatchEvent(new Event('mp-keys')); } catch (e) { alert(safeError(e)); } };
+// Raw public files follow data commits even when a GITHUB_TOKEN push does not rebuild Pages.
+const SEC_DATA_BASE = location.hostname === 'tomhanocq1-droid.github.io' ? 'https://raw.githubusercontent.com/tomhanocq1-droid/mon-portefeuille/main/data/sec/' : './data/sec/';
 let secData = null, screenFilter = 'all', screenLimit = 50, loadingSEC = false;
 const formatRatio = (value, index) => !MP.finite(value) ? '—' : index === 3 ? value.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + '×' : (value * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' %';
 function safeSummary(row) {
@@ -27,7 +29,7 @@ async function loadSEC() {
   if (loadingSEC) return; loadingSEC = true; $('research-refresh').disabled = true;
   $('research-status').textContent = 'Actualisation des données publiques…';
   try {
-    const data = await getJSON('./data/sec/index.json');
+    const data = await getJSON(SEC_DATA_BASE + 'index.json');
     if (data.version !== 1 || !Array.isArray(data.companies) || !data.companies.every(r => typeof r.symbol === 'string' && /^[A-Z0-9.-]+$/.test(r.symbol) && typeof r.name === 'string' && (r.values === undefined || Array.isArray(r.values) && r.values.length === 6 && r.values.every(v => v === null || MP.finite(v))))) throw Error('Catalogue SEC invalide.');
     secData = data;
     $('universe-count').textContent = data.total.toLocaleString('fr-FR') + ' titres';
@@ -55,7 +57,7 @@ async function showCompany(symbol) {
   $('close-company').onclick = () => dialog.close(); dialog.showModal();
   if (!row.attemptedAt || !row.cik) return;
   try {
-    const detail = await getJSON('./data/sec/' + encodeURIComponent(symbol) + '.json');
+    const detail = await getJSON(SEC_DATA_BASE + encodeURIComponent(symbol) + '.json');
     if (!dialog.open || document.querySelector('#company-content h2')?.textContent !== symbol) return;
     const money = n => !MP.finite(n) ? '—' : (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
     $('annual-detail').innerHTML = '<div class="annual-table"><table><caption>Exercices annuels · montants en M USD</caption><thead><tr><th>Clôture</th><th>CA</th><th>FCF</th><th>ROCE</th><th>Actions (M)</th></tr></thead><tbody>' + (detail.annual || []).map(r => r ? `<tr><td>${esc(r.end)}</td><td>${money(r.revenue)}</td><td>${money(r.fcf)}</td><td>${formatRatio(r.roce, 2)}</td><td>${money(r.shares)}</td></tr>` : '<tr><td colspan="5">Exercice manquant</td></tr>').join('') + '</tbody></table><small>Capitaux employés de clôture. FCF = flux opérationnel − achats d’immobilisations corporelles. Les fichiers sources conservent les concepts XBRL, dates et références des dépôts.</small></div>';

@@ -4,11 +4,12 @@ self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).the
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('portefeuille-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url), base = new URL('./', self.location.href);
-  if (event.request.method !== 'GET' || url.origin !== base.origin || url.search) return;
+  const rawSEC = url.origin === 'https://raw.githubusercontent.com' && /^\/tomhanocq1-droid\/mon-portefeuille\/main\/data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(url.pathname);
+  if (event.request.method !== 'GET' || (url.origin !== base.origin && !rawSEC) || url.search) return;
   const relative = url.pathname.slice(base.pathname.length);
   // No third-party response or URL containing a key is ever cached.
   const shell = SHELL.some(path => new URL(path, base).pathname === url.pathname);
-  const sec = /^data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(relative);
+  const sec = rawSEC || /^data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(relative);
   if (!shell && !sec) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
