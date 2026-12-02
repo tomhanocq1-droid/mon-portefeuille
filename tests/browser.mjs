@@ -16,7 +16,7 @@ const fakeState = { trades: [{ uid: 'test-buy', type: 'buy', id: 'TEST', name: '
 const fakeIndex={version:1,total:3,processed:3,generatedAt:'2026-12-01T06:00:00Z',companies:[{symbol:'TEST',name:'Entreprise synthétique de test',cik:1,year:2025,periodEnd:'2025-12-31',attemptedAt:'2026-12-01',values:[.15,.12,.20,2,-.01,.15],reasons:[],status:'ready'},{symbol:'MISS',name:'Données manquantes de test',cik:2,attemptedAt:'2026-12-01',year:2025,periodEnd:'2025-12-31',values:[null,null,null,null,null,null]},{symbol:'FIVE',name:'Cinq critères de test',cik:3,attemptedAt:'2026-12-01',year:2025,periodEnd:'2025-12-31',values:[.15,.12,.20,2,.02,.15]}]};
 try {
  const context = await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true,locale:'fr-FR',timezoneId:'Europe/Paris'});
- const page = await context.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const page = await context.newPage(); const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR '+e.message)});page.on('dialog',d=>d.accept());
  let fmpRequests=0, calendarRequests=0;
  await context.route('https://**',route=>{const url=route.request().url();if(url.includes('financialmodelingprep'))fmpRequests++;if(url.includes('calendar/earnings')){calendarRequests++;return route.fulfill({json:{earningsCalendar:[{symbol:'TEST',date:'2026-12-03',hour:'amc'},{symbol:'FIVE',date:'2026-12-10',hour:'bmo'}]}})}return route.fulfill({status:503,json:{error:'test offline'}})});
  await page.route('**/data/sec/index.json',route=>route.fulfill({json:fakeIndex}));
@@ -36,7 +36,7 @@ try {
  await page.locator('[data-company="TEST"]').click();await page.locator('#annual-detail table').waitFor();check(await page.locator('.ratio-row').count()===6,'détail des six ratios et exercices');await page.locator('#close-company').click();
  await page.locator('[data-watch="FIVE"]').click();await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('.stock-card').first().waitFor();await page.locator('[data-score="watch"]').click();check(await page.locator('.stock-card').count()===2,'favoris persistants après rechargement');
  await page.locator('#research-query').fill('<img src=x onerror=alert(1)>');check(await page.locator('.stock-card').count()===0,'recherche malveillante rendue sans injection');
- await page.locator('[data-tab="calendar"]').click();await page.locator('#calendar-status').filter({hasText:'actualisé'}).waitFor();
+ await page.locator('[data-tab="calendar"]').click();await page.waitForTimeout(1000);console.log('CALENDAR DEBUG '+await page.locator('#calendar-status').textContent()+'; requests='+calendarRequests);await page.locator('#calendar-status').filter({hasText:'actualisé'}).waitFor();
  check(await page.locator('#cal-grid button').count()===42,'véritable grille mensuelle de 42 jours');
  check((await page.locator('#next-event').textContent()).includes('J − 2'),'compte à rebours exact en jours');
  await page.locator('[data-scope="portfolio"]').click();check(await page.locator('.event-card').count()===1,'filtre portefeuille');

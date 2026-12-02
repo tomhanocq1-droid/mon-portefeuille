@@ -2,7 +2,7 @@ name: Vérifications de l’application
 on:
   pull_request:
   push:
-    branches: [codex/sec-screener-calendar]
+    branches: [main]
     paths-ignore: ['data/**', 'docs/**', '*.md']
 concurrency:
   group: verify-${{ github.ref }}
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: node --test tests/*.test.mjs
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
       - name: Parcours mobile Chromium
         run: node tests/browser.mjs
