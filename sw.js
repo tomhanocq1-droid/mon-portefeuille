@@ -1,1 +1,24 @@
-const CACHE='portefeuille-v2';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.json','./icon.svg'])).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('portefeuille-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(fetch(e.request,{cache:'no-cache'}).catch(()=>caches.match(e.request).then(r=>r||Response.error())))})
+const CACHE = 'portefeuille-v3-sec-calendar';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js'];
+self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('portefeuille-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url), base = new URL('./', self.location.href);
+  if (event.request.method !== 'GET' || url.origin !== base.origin || url.search) return;
+  const relative = url.pathname.slice(base.pathname.length);
+  // No third-party response or URL containing a key is ever cached.
+  const shell = SHELL.some(path => new URL(path, base).pathname === url.pathname);
+  const sec = /^data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(relative);
+  if (!shell && !sec) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    // Serve one coherent shell version; activation replaces the full shell atomically.
+    if (shell) return (await cache.match(event.request)) || fetch(event.request);
+    try {
+      const response = await fetch(event.request, { cache: 'no-cache' });
+      if (response.ok) await cache.put(event.request, response.clone());
+      if (!response.ok) return (await cache.match(event.request)) || response;
+      return response;
+    } catch { return (await cache.match(event.request)) || Response.error(); }
+  })());
+});

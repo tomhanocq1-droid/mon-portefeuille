@@ -1,0 +1,34 @@
+name: Vérifications de l’application
+on:
+  pull_request:
+  push:
+    branches: [codex/sec-screener-calendar]
+    paths-ignore: ['data/**', 'docs/**', '*.md']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --test tests/*.test.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Parcours mobile Chromium
+        run: node tests/browser.mjs
+      - name: Parcours mobile WebKit
+        env:
+          BROWSER_ENGINE: webkit
+        run: node tests/browser.mjs
+      - name: Captures des écrans avec les données publiques
+        if: always()
+        run: node tests/screenshots.mjs
+      - name: Conserver les captures pour revue
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apercus-iphone
+          path: test-results/*.png
+          retention-days: 3
