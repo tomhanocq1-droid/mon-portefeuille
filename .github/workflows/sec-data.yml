@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/sec-screener-calendar]
-    paths: ['scripts/**', '.github/workflows/sec-data.yml']
+    paths: ['scripts/sec-fundamentals.mjs', 'scripts/build-sec-data.mjs', 'tests/sec.test.mjs', '.github/workflows/sec-data.yml']
 permissions:
   contents: write
 concurrency:
@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 50
+      - name: Vérifier les calculs
+        run: node --test tests/*.test.mjs
       - name: Prétraiter un lot de titres publics
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
@@ -32,5 +34,9 @@ jobs:
           git add data/sec
           if ! git diff --cached --quiet; then
             git commit -m 'data: actualiser les états financiers SEC [skip ci]'
-            git push
+            for attempt in 1 2 3; do
+              git pull --rebase origin "$GITHUB_REF_NAME"
+              if git push; then exit 0; fi
+            done
+            exit 1
           fi

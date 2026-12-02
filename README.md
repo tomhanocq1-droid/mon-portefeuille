@@ -12,7 +12,7 @@ PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO c
 
 ## Données SEC
 
-Le workflow **Données publiques SEC** traite jusqu’à 250 titres par jour. Il parcourt d’abord les titres non traités, puis les données les plus anciennes après sept jours. La liste provient de Nasdaq Trader ; ETF, instruments de test, warrants, droits, unités, préférentielles et obligations sont exclus. Un titre sans rapprochement SEC reste visible comme indisponible.
+Le workflow **Données publiques SEC** traite jusqu’à 250 titres par jour. Un premier parcours d’environ 3 400 titres prend environ deux semaines à ce rythme ; les données non calculables restent signalées. Il parcourt d’abord les titres non traités, puis les données les plus anciennes après sept jours. La liste provient de Nasdaq Trader ; ETF, instruments de test, warrants, droits, unités, préférentielles et obligations sont exclus. Un titre sans rapprochement SEC reste visible comme indisponible.
 
 Le rythme est inférieur à deux requêtes par seconde ; les refus 403/429 arrêtent la collecte sans publier de résultat incomplet. Les fichiers contiennent seulement des données financières d’entreprises et leur provenance. L’archive globale SEC est aussi disponible, mais son téléchargement complet quotidien serait disproportionné pour cette application ; les requêtes Company Facts par lots sont retenues.
 
