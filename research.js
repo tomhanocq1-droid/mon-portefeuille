@@ -34,7 +34,7 @@ async function loadSEC() {
     secData = data;
     $('universe-count').textContent = data.total.toLocaleString('fr-FR') + ' titres';
     $('sec-progress').style.width = Math.min(100, 100 * data.processed / Math.max(1, data.total)) + '%';
-    $('sec-coverage').textContent = data.processed.toLocaleString('fr-FR') + ' / ' + data.total.toLocaleString('fr-FR') + ' examinés · progression automatique quotidienne';
+    $('sec-coverage').textContent = data.processed.toLocaleString('fr-FR') + ' / ' + data.total.toLocaleString('fr-FR') + ' examinés · mise à jour quotidienne';
     const age = data.generatedAt ? Math.floor((Date.now() - Date.parse(data.generatedAt)) / 86400000) : null;
     $('research-status').textContent = data.generatedAt ? 'Données du ' + new Date(data.generatedAt).toLocaleDateString('fr-FR') + (age > 8 ? ' · Mise à jour en retard.' : ' · Classement par score.') : 'Traitement SEC en attente de sa première exécution.';
     drawResearch();

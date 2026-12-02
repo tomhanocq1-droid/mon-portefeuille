@@ -45,7 +45,7 @@ try{
  await page.locator('#dcf-form [name="terminal"]').fill('10');
  check((await page.locator('#dcf-projections').textContent()).includes('inférieure'),'g terminal >= actualisation refusé');
  check((await page.locator('#company-heading').textContent()).includes('—/7'),'hypothèse invalide retire le score global');
- await page.locator('#close-company').click();await page.locator('[data-score="7"]').click();
+ await page.locator('#dcf-sensitivity').scrollIntoViewIfNeeded();await page.locator('#company-back').click();check(!await page.locator('#company-dialog').isVisible(),'retour au screener accessible après défilement');await page.locator('[data-score="7"]').click();
  check(await page.locator('.stock-card').count()===1,'filtre utilise uniquement le scénario enregistré valide');
  await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="valuation"]').click();
  check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','hypothèses enregistrées persistantes');
