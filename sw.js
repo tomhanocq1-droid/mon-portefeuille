@@ -1,5 +1,5 @@
-const CACHE = 'portefeuille-v3-sec-calendar';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js'];
+const CACHE = 'portefeuille-v4-valuation';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('portefeuille-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {

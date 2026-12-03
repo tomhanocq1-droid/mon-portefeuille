@@ -20,11 +20,15 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
       - name: Parcours mobile Chromium
-        run: node tests/browser.mjs
+        run: |
+          node tests/browser.mjs
+          node tests/v4-browser.mjs
       - name: Parcours mobile WebKit
         env:
           BROWSER_ENGINE: webkit
-        run: node tests/browser.mjs
+        run: |
+          node tests/browser.mjs
+          node tests/v4-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
         run: node tests/screenshots.mjs

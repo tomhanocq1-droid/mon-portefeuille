@@ -20,7 +20,7 @@ try {
  let fmpRequests=0, calendarRequests=0;
  await context.route(/^https:\/\//,route=>{const url=route.request().url();if(url.includes('financialmodelingprep'))fmpRequests++;if(url.includes('calendar/earnings')){calendarRequests++;return route.fulfill({json:{earningsCalendar:[{symbol:'TEST',date:'2026-12-03',hour:'amc'},{symbol:'FIVE',date:'2026-12-10',hour:'bmo'}]}})}return route.fulfill({status:503,json:{error:'test offline'}})});
  await page.route('**/data/sec/index.json',route=>route.fulfill({json:fakeIndex}));
- await page.route('**/data/sec/TEST.json',route=>route.fulfill({json:{annual:[{end:'2025-12-31',revenue:100,fcf:20,roce:.2,shares:10}]}}));
+ await page.route('**/data/sec/TEST.json',route=>route.fulfill({json:{symbol:'TEST',currency:'USD',periodEnd:'2025-12-31',annual:[{end:'2025-12-31',revenue:100,fcf:20,roce:.2,shares:10}]}}));
  await page.clock.install({time:new Date('2026-12-01T10:00:00+01:00')});
  await page.addInitScript(state=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(state));},fakeState);
  await page.goto(`http://127.0.0.1:${port}`);await page.waitForTimeout(100);
@@ -33,7 +33,7 @@ try {
  check(await page.locator('.stock-card').count()===3,'catalogue complet affiché');
  await page.locator('[data-score="6"]').click();check(await page.locator('.stock-card').count()===1,'filtre 6/6 exact');
  await page.locator('[data-score="5"]').click();check(await page.locator('.stock-card').count()===2,'filtre 5/6 et 6/6');
- await page.locator('[data-company="TEST"]').click();await page.locator('#annual-detail table').waitFor();check(await page.locator('.ratio-row').count()===6,'détail des six ratios et exercices');await page.locator('#close-company').click();
+ await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="financials"]').click();await page.locator('#annual-detail table').waitFor();await page.locator('[data-company-tab="criteria"]').click();check(await page.locator('.ratio-row').count()===6,'détail des six ratios et exercices');await page.locator('#close-company').click();
  await page.locator('[data-watch="FIVE"]').click();await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('.stock-card').first().waitFor();await page.locator('[data-score="watch"]').click();check(await page.locator('.stock-card').count()===2,'favoris persistants après rechargement');
  await page.locator('#research-query').fill('<img src=x onerror=alert(1)>');check(await page.locator('.stock-card').count()===0,'recherche malveillante rendue sans injection');
  await page.locator('[data-tab="calendar"]').click();await page.locator('#calendar-status').filter({hasText:'actualisé'}).waitFor();

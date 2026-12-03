@@ -1,3 +1,7 @@
+# Mon Portefeuille · V4
+
+La V4 ajoute une fiche entreprise à cinq onglets, les comptes SEC jusqu’à dix ans, un DCF interactif FCFF/FCFE avec trois scénarios et sensibilité, ainsi qu’un critère de valorisation indépendant et des filtres sur 7. Le calcul à la demande respecte les quotas gratuits. Voir [les conventions de valorisation](docs/VALORISATION.md).
+
 # Mon Portefeuille
 
 PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO connecté, aucune donnée privée transmise au dépôt. L’application fonctionne sans dépendance JavaScript distante.

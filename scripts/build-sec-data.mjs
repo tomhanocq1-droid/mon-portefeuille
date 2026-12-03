@@ -36,11 +36,18 @@ if (universe.length < 1000) throw Error('Répertoire incomplet : publication ann
 const now = new Date().toISOString();
 const rows = universe.map(security => ({ ...(old.get(security.symbol)?.cik === security.cik ? old.get(security.symbol) : {}), ...security }));
 const priority = new Set(['MSFT', 'AAPL', 'ADBE', 'NVDA', 'GOOGL', 'AMZN', 'META', 'COST', 'AVGO']);
-const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => (a.attemptedAt || '').localeCompare(b.attemptedAt || '') || Number(priority.has(b.symbol)) - Number(priority.has(a.symbol))).slice(0, limit);
+const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => Number(priority.has(b.symbol)) - Number(priority.has(a.symbol)) || (a.attemptedAt || '').localeCompare(b.attemptedAt || '')).slice(0, limit);
 const staged = [];
 for (const row of todo) {
   const data = await request(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(row.cik).padStart(10, '0')}.json`);
   const result = data ? normalizeCompany(data, { symbol: row.symbol, name: row.name, cik: row.cik, exchange: 'Nasdaq' }) : { ...row, version: VERSION, values: Array(6).fill(null), reasons: Array(6).fill('Aucun état financier SEC disponible.'), status: 'unavailable', source: 'SEC EDGAR', updatedAt: now, annual: [] };
+  if (data) {
+    const profile = await request(`https://data.sec.gov/submissions/CIK${String(row.cik).padStart(10, '0')}.json`);
+    const region = profile?.addresses?.business?.stateOrCountry;
+    const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
+    result.profile = { industry: profile?.sicDescription || null, sector: null, country: states.has(region) ? 'États-Unis' : profile?.addresses?.business?.stateOrCountryDescription || null, description: profile?.description || null, source: 'SEC submissions', asOf: now };
+    if ((profile?.tickers || []).length > 1) result.shareBasisRisk = true;
+  }
   staged.push([`${row.symbol}.json`, result]);
   const { annual, ...summary } = result;
   Object.assign(row, summary, { attemptedAt: now });

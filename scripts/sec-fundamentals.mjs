@@ -1,5 +1,5 @@
 // Conservative SEC Company Facts normalization. No inferred zeroes or interpolated facts.
-export const VERSION = 1;
+export const VERSION = 2;
 const finite = n => typeof n === 'number' && Number.isFinite(n);
 const days = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000;
 const forms = new Set(['10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A']);
@@ -10,7 +10,11 @@ const tags = {
   ebit: ['OperatingIncomeLoss'], assets: ['Assets'], currentLiabilities: ['LiabilitiesCurrent'],
   cash: ['CashAndCashEquivalentsAtCarryingValue'], shares: ['WeightedAverageNumberOfSharesOutstandingBasic'],
   debtCurrent: ['DebtCurrent'], debtNoncurrent: ['LongTermDebtNoncurrent'],
-  shortDebt: ['ShortTermBorrowings'], currentLongDebt: ['LongTermDebtCurrent']
+  shortDebt: ['ShortTermBorrowings'], currentLongDebt: ['LongTermDebtCurrent'],
+  netIncome: ['NetIncomeLoss'], eps: ['EarningsPerShareDiluted'],
+  depreciation: ['DepreciationDepletionAndAmortization'],
+  equity: ['StockholdersEquity'], outstanding: ['CommonStockSharesOutstanding'],
+  preferredEquity: ['PreferredStockValue'], noncontrolling: ['MinorityInterest']
 };
 function candidates(facts, names, unit, duration) {
   return names.flatMap((tag, priority) => (facts[tag]?.units?.[unit] || []).filter(f =>
@@ -40,7 +44,7 @@ export function normalizeCompany(payload, security, now = new Date()) {
   const ends = [...new Set(anchors.map(f => f.end))].sort().reverse();
   if (!ends.length) return { ...base, status: 'unavailable', reasons: Array(6).fill('Aucun exercice annuel US-GAAP en USD disponible.') };
   const latest = ends[0];
-  const periods = Array.from({ length: 6 }, (_, index) => {
+  const periods = Array.from({ length: 10 }, (_, index) => {
     const expected = new Date(latest + 'T12:00:00Z'); expected.setUTCFullYear(expected.getUTCFullYear() - index);
     const end = ends.find(e => Math.abs(days(e, expected.toISOString().slice(0, 10))) <= 25);
     if (!end) return null;
@@ -50,7 +54,7 @@ export function normalizeCompany(payload, security, now = new Date()) {
   const annual = periods.map(period => {
     if (!period) return null;
     const inputs = {};
-    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, key === 'shares' ? 'shares' : unit, period, ['revenue', 'cfo', 'capex', 'ebit', 'shares'].includes(key));
+    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, ['shares', 'outstanding'].includes(key) ? 'shares' : key === 'eps' ? 'USD/shares' : unit, period, ['revenue', 'cfo', 'capex', 'ebit', 'shares', 'netIncome', 'eps', 'depreciation'].includes(key));
     const v = key => inputs[key]?.value ?? null;
     const fcf = finite(v('cfo')) && finite(v('capex')) && v('capex') >= 0 ? v('cfo') - v('capex') : null;
     const ce = finite(v('assets')) && finite(v('currentLiabilities')) ? v('assets') - v('currentLiabilities') : null;
@@ -58,10 +62,11 @@ export function normalizeCompany(payload, security, now = new Date()) {
     let debt = finite(v('debtCurrent')) && finite(v('debtNoncurrent')) ? v('debtCurrent') + v('debtNoncurrent') : null;
     if (debt === null && ['shortDebt', 'currentLongDebt', 'debtNoncurrent'].every(k => finite(v(k)))) debt = v('shortDebt') + v('currentLongDebt') + v('debtNoncurrent');
     const netDebt = finite(debt) && finite(v('cash')) ? debt - v('cash') : null;
-    return { ...period, revenue: v('revenue'), fcf, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), inputs };
+    const ebitda = finite(v('ebit')) && finite(v('depreciation')) && v('depreciation') >= 0 ? v('ebit') + v('depreciation') : null;
+    return { ...period, revenue: v('revenue'), fcf, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), netIncome: v('netIncome'), eps: v('eps'), depreciation: v('depreciation'), equity: v('equity'), outstanding: v('outstanding'), preferredEquity: v('preferredEquity'), noncontrolling: v('noncontrolling'), ebitda, operatingMargin: ratio(v('ebit'), v('revenue')), netMargin: ratio(v('netIncome'), v('revenue')), roe: ratio(v('netIncome'), v('equity')), inputs };
   });
   const a = annual[0], z = annual[5];
-  const continuous = periods.every(Boolean) && periods.slice(1).every((p, i) => Math.abs(days(periods[i].start, p.end) - 1) <= 7);
+  const continuous = periods.slice(0, 6).every(Boolean) && periods.slice(1, 6).every((p, i) => Math.abs(days(periods[i].start, p.end) - 1) <= 7);
   const continuousFive = periods.slice(0,5).every(Boolean) && periods.slice(1,5).every((p,i) => Math.abs(days(periods[i].start,p.end)-1)<=7);
   const split = Object.entries(facts).some(([tag, value]) => /StockSplit.*(Ratio|Factor)|Stock.*SplitConversionRatio/i.test(tag) && Object.values(value.units || {}).flat().some(f => finite(f.val) && f.val !== 1 && f.end >= (periods[5]?.end || latest) && f.end <= latest));
   const shareRatio = ratio(a?.shares, z?.shares);
@@ -78,7 +83,8 @@ export function normalizeCompany(payload, security, now = new Date()) {
     'Cinq marges annuelles complètes et chiffres d’affaires strictement positifs nécessaires.'
   ].map((reason, i) => values[i] === null ? reason : null);
   const stale = days(now.toISOString().slice(0, 10), latest) > 550;
-  return { ...base, status: stale ? 'stale' : values.some(finite) ? 'ready' : 'unavailable', currency: unit, periodEnd: latest, year: +latest.slice(0, 4), annual, values: stale ? Array(6).fill(null) : values, reasons: stale ? Array(6).fill('Dernier exercice trop ancien (plus de 550 jours).') : reasons, splitDetected: split };
+  const shareBasisRisk = /depositary|\bADR\b|\bclass\s+[A-Z]\b/i.test(security.name || '');
+  return { ...base, status: stale ? 'stale' : values.some(finite) ? 'ready' : 'unavailable', currency: unit, periodEnd: latest, year: +latest.slice(0, 4), annual, values: stale ? Array(6).fill(null) : values, reasons: stale ? Array(6).fill('Dernier exercice trop ancien (plus de 550 jours).') : reasons, splitDetected: split, shareBasisRisk };
 }
 export function parseNasdaq(text, mapping) {
   const [header, ...lines] = text.trim().split(/\r?\n/), columns = header.split('|');

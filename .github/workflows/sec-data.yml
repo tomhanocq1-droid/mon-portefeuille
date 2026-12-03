@@ -4,7 +4,7 @@ on:
     - cron: '23 5 * * *'
   workflow_dispatch:
   push:
-    branches: [codex/sec-screener-calendar]
+    branches: [codex/v4-valuation-company]
     paths: ['scripts/sec-fundamentals.mjs', 'scripts/build-sec-data.mjs', 'tests/sec.test.mjs', '.github/workflows/sec-data.yml']
 permissions:
   contents: write
