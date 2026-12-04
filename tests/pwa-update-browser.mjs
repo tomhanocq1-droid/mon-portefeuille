@@ -14,6 +14,7 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');let file=u.pathname.replace(/^\/mon-portefeuille\//,'')||'index.html';if(file.includes('..'))throw Error('path');
  let body=file==='index.html'?html:file==='sw.js'&&deployment==='legacy'?legacyWorker:await readFile(resolve(root,file));
+ if(file==='sw.js'&&deployment==='fixed')body=String(body)+`\nself.addEventListener('message',e=>{if(e.data==='inspect')e.waitUntil((async()=>{const entries={};for(const k of await caches.keys())entries[k]=(await(await caches.open(k)).keys()).map(r=>r.url);e.ports[0].postMessage({version:CACHE,url:self.location.href,entries})})())});`;
  if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v=4.0.1','').replace('<script src="boot.js"></script>','').replace('v4.0.1','v4.0.0');
  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'})[extname(file)]||'text/plain','Cache-Control':'no-store'});res.end(body);
  }catch{res.writeHead(404);res.end('Not found')}});
@@ -32,7 +33,7 @@ try{
  check(errors.length===0,'aucune exception de version pendant la transition');
  await page.evaluate(async()=>{window.previousController=navigator.serviceWorker.controller;const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await page.waitForFunction(async()=>navigator.serviceWorker.controller!==window.previousController&&(await navigator.serviceWorker.getRegistration()).active?.state==='activated'&&(await caches.keys()).includes('portefeuille-v4-0-1'));
- const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1'),keys=(await c.keys()).map(r=>r.url),response=await c.match(new URL('./',location.href).href);if(!response)throw Error('Document absent du cache : '+JSON.stringify({keys,location:location.href,scope:(await navigator.serviceWorker.getRegistration()).scope}));return response.text()});
+ const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1'),keys=(await c.keys()).map(r=>r.url),response=await c.match(new URL('./',location.href).href);if(!response){const worker=await new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=e=>resolve(e.data);navigator.serviceWorker.controller.postMessage('inspect',[channel.port2])});throw Error('Document absent du cache : '+JSON.stringify({keys,location:location.href,worker}))}return response.text()});
  check(cachedHTML.includes('>v4.0.1</span>'),'le cache installé contient le nouveau document HTML');
  await page.goto(origin);
  check((await page.locator('.device-tag').textContent())==='v4.0.1','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
