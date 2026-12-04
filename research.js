@@ -47,7 +47,10 @@ async function loadSEC() {
 function toggleWatch(symbol) {
   try { const next = { ...s, watch: s.watch.includes(symbol) ? s.watch.filter(x => x !== symbol) : [...s.watch, symbol] }; save(next); s = next; drawResearch(); drawCalendar(); } catch (e) { alert(safeError(e)); }
 }
-function showCompany(symbol) { window.MPCompany.open(symbol); }
+async function showCompany(symbol) {
+  try { if(!window.MPCompany)throw Error('La fiche n’a pas pu être chargée. Ferme puis rouvre l’application pour terminer sa mise à jour.');await window.MPCompany.open(symbol); }
+  catch(error) { $('company-dialog').close();$('research-status').textContent='Fiche indisponible. '+safeError(error); }
+}
 $('screen-sort').onchange=()=>{screenLimit=50;drawResearch()};
 $('research-query').oninput = () => { screenLimit = 50; drawResearch(); };
 $('screen-more').onclick = () => { screenLimit += 50; drawResearch(); };

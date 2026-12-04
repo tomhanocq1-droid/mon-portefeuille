@@ -23,7 +23,7 @@ try{
  await page.route('**/data/sec/TEST.json',route=>route.fulfill({json:detail}));
  await page.clock.install({time:new Date(now)});
  await page.addInitScript(p=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(p))},portfolio);
- await page.goto(origin);await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('quotas'));
+ await page.goto(origin);await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('quota'));
  await page.clock.fastForward(10000);await page.waitForFunction(()=>document.getElementById('company-heading').textContent.includes('64 USD'));
  check(await page.locator('[role="tab"]').count()===5,'cinq sous-onglets');
  check((await page.locator('#company-heading').textContent()).includes('—/7'),'aucun score global avant validation DCF');

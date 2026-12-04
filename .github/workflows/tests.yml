@@ -23,12 +23,16 @@ jobs:
         run: |
           node tests/browser.mjs
           node tests/v4-browser.mjs
+          node tests/debug-browser.mjs
+          node tests/pwa-update-browser.mjs
       - name: Parcours mobile WebKit
         env:
           BROWSER_ENGINE: webkit
         run: |
           node tests/browser.mjs
           node tests/v4-browser.mjs
+          node tests/debug-browser.mjs
+          node tests/pwa-update-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
         run: node tests/screenshots.mjs
