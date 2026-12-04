@@ -26,6 +26,7 @@ jobs:
           node tests/debug-browser.mjs
           node tests/pwa-update-browser.mjs
       - name: Parcours mobile WebKit
+        if: always()
         env:
           BROWSER_ENGINE: webkit
         run: |

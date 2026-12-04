@@ -32,7 +32,7 @@ try{
  check(errors.length===0,'aucune exception de version pendant la transition');
  await page.evaluate(async()=>{window.previousController=navigator.serviceWorker.controller;const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await page.waitForFunction(async()=>navigator.serviceWorker.controller!==window.previousController&&(await navigator.serviceWorker.getRegistration()).active?.state==='activated'&&(await caches.keys()).includes('portefeuille-v4-0-1'));
- const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1');return(await c.match('./')).text()});
+ const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1'),keys=(await c.keys()).map(r=>r.url),response=await c.match(new URL('./',location.href).href);if(!response)throw Error('Document absent du cache : '+JSON.stringify({keys,location:location.href,scope:(await navigator.serviceWorker.getRegistration()).scope}));return response.text()});
  check(cachedHTML.includes('>v4.0.1</span>'),'le cache installé contient le nouveau document HTML');
  await page.goto(origin);
  check((await page.locator('.device-tag').textContent())==='v4.0.1','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());

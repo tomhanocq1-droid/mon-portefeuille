@@ -61,5 +61,19 @@ try{
  await page.locator('#refresh').click();await page.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
  check(calls.length===before429+1,'réessai pendant le cooldown : aucun appel ni bouton bloqué');
  check(errors.length===0,'aucune exception JavaScript : '+errors.join('; '));
- await context.close();console.log(passed+' contrôles de déblocage réussis.');
+ await context.close();
+ const rotation=await browser.newContext(),rp=await rotation.newPage(),requested=[];
+ await rp.clock.install({time:new Date(now)});
+ const many={...state,trades:Array.from({length:9},(_,i)=>({...state.trades[1],id:'P'+i,uid:'p'+i,qty:1})),assets:Object.fromEntries(Array.from({length:9},(_,i)=>['P'+i,{symbol:'P'+i,currency:'EUR',price:10}]))};
+ await rp.addInitScript(s=>localStorage.setItem('mp-v1',JSON.stringify(s)),many);
+ await rotation.route(/^https:\/\//,route=>{requested.push(new URL(route.request().url()).searchParams.get('symbol'));return route.fulfill({json:{price:'80'}})});
+ await rp.goto(origin);
+ for(let i=0;i<10;i++){await rp.clock.fastForward(10000);await rp.waitForTimeout(100)}
+ await rp.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
+ check(requested.length===8,'grand portefeuille : au maximum huit crédits par cycle');
+ await rp.locator('#refresh').click();await rp.clock.fastForward(10000);await rp.waitForFunction(()=>JSON.parse(localStorage.getItem('mp-v1')).assets.P8.price===80);
+ check(requested[8]==='P8','grand portefeuille : la neuvième position passe en premier au cycle suivant');
+ await rp.locator('#refresh').click();await rp.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
+ check((await rp.locator('#value').textContent()).includes('720'),'grand portefeuille : tous les cours finissent par être actualisés');
+ await rotation.close();console.log(passed+' contrôles de déblocage réussis.');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
