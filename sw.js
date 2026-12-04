@@ -17,7 +17,7 @@ self.addEventListener('fetch', event => {
     if (shell) return (await cache.match(event.request)) || fetch(event.request);
     try {
       const response = await fetch(event.request, { cache: 'no-cache' });
-      if (response.ok) await cache.put(event.request, response.clone());
+      if (response.ok) try { await cache.put(event.request, response.clone()); } catch { /* A full disposable cache must not discard a valid network response. */ }
       if (!response.ok) return (await cache.match(event.request)) || response;
       return response;
     } catch { return (await cache.match(event.request)) || Response.error(); }

@@ -30,10 +30,12 @@ try{
  await page.goto(origin+'?update=1');
  check(await page.evaluate(()=>!!window.MPCompany),'nouveau HTML avec ancien worker : aucun ancien module mélangé');
  check(errors.length===0,'aucune exception de version pendant la transition');
- await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
- await page.waitForFunction(async()=>(await caches.keys()).includes('portefeuille-v4-0-1')&&!(await caches.keys()).includes('portefeuille-v4-valuation'));
+ await page.evaluate(async()=>{window.previousController=navigator.serviceWorker.controller;const r=await navigator.serviceWorker.getRegistration();await r.update()});
+ await page.waitForFunction(async()=>navigator.serviceWorker.controller!==window.previousController&&(await navigator.serviceWorker.getRegistration()).active?.state==='activated'&&(await caches.keys()).includes('portefeuille-v4-0-1'));
+ const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1');return(await c.match('./')).text()});
+ check(cachedHTML.includes('>v4.0.1</span>'),'le cache installé contient le nouveau document HTML');
  await page.goto(origin);
- check((await page.locator('.device-tag').textContent())==='v4.0.1','nouvelle version chargée à la même origine et au même chemin');
+ check((await page.locator('.device-tag').textContent())==='v4.0.1','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
  const keys=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1');return(await c.keys()).map(r=>r.url)});
  check(keys.some(k=>k.endsWith('company.js?v=4.0.1'))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
