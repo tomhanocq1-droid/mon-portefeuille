@@ -155,7 +155,7 @@
   }
   async function loadChart(kind) {
     const active=current;if($('load-chart'))$('load-chart').disabled=true;
-    try{const rows=await MPMarket.history(active.row.symbol,kind);if(current!==active)return;if(kind==='intraday'){active.intraday=rows;active.pricePeriod='1d'}else if(kind==='max'){active.maxHistory=rows;active.pricePeriod='max'}else{active.history=rows;active.pricePeriod=active.pricePeriod||'1y'}if(active.tab==='overview')overview($('panel-overview'))}
+    try{const rows=await MPMarket.history(active.row.symbol,kind,{signal:active.controller.signal,onStatus:message=>{if(current===active&&$('price-note'))$('price-note').textContent=message}});if(current!==active)return;if(kind==='intraday'){active.intraday=rows;active.pricePeriod='1d'}else if(kind==='max'){active.maxHistory=rows;active.pricePeriod='max'}else{active.history=rows;active.pricePeriod=active.pricePeriod||'1y'}if(active.tab==='overview')overview($('panel-overview'))}
     catch(e){if(current===active&&$('price-note'))$('price-note').textContent=safeError(e)}finally{if(current===active&&$('load-chart'))$('load-chart').disabled=false}
   }
   function drawPrices() {
@@ -178,23 +178,24 @@
   }
   async function refreshQuote() {
     const active=current;$('company-refresh').disabled=true;$('company-load-state').textContent='Chargement du cours · les appels sont espacés pour respecter les quotas…';
-    try{const q=await MPMarket.quote(active.row.symbol);if(current!==active)return;active.quote=q;$('company-load-state').textContent=(MPV.quoteUsable(q,q.currency)?'Dernier cours disponible':'Cours ancien : valorisation non évaluable')+' · '+new Date(q.at).toLocaleString('fr-FR')+' · '+q.currency;header();if(active.tab!=='valuation')renderPanel();else{renderValuationResults();renderRatios()}drawResearch()}
+    try{const q=await MPMarket.quote(active.row.symbol,{signal:active.controller.signal,onStatus:message=>{if(current===active)$('company-load-state').textContent=message}});if(current!==active)return;active.quote=q;$('company-load-state').textContent=(MPV.quoteUsable(q,q.currency)?'Dernier cours disponible':'Cours ancien : valorisation non évaluable')+' · '+new Date(q.at).toLocaleString('fr-FR')+' · '+q.currency;header();if(active.tab!=='valuation')renderPanel();else{renderValuationResults();renderRatios()}drawResearch()}
     catch(e){if(current===active)$('company-load-state').textContent=safeError(e)}finally{if(current===active)$('company-refresh').disabled=false}
   }
   async function open(symbol) {
     const row=secData?.companies.find(r=>r.symbol===symbol);if(!row)return;
+    current?.controller.abort();
     const token=++serial;
-    current={row:safeSummary(row),detail:null,quote:MPMarket.peek(symbol),tab:'overview',scenario:'central',scenarios:MPV.defaults(null)};
+    current={row:safeSummary(row),detail:null,quote:MPMarket.peek(symbol),tab:'overview',scenario:'central',scenarios:MPV.defaults(null),controller:new AbortController()};
     $('company-content').innerHTML='<div id="company-heading"></div><div class="company-toolbar"><small id="company-load-state" role="status">Chargement des comptes publics…</small><button id="company-refresh" class="text-button">Actualiser le cours</button></div><div class="company-sticky"><div id="company-tabs" class="company-tabs" role="tablist" aria-label="Analyse entreprise"></div><button id="company-back" class="company-back" aria-label="Revenir au screener">×</button></div><div id="company-panels"></div>';
     $('company-refresh').onclick=refreshQuote;$('company-back').onclick=()=>$('company-dialog').close();
     $('company-tabs').onclick=e=>{const t=e.target.closest('[data-company-tab]')?.dataset.companyTab;if(t){current.tab=t;render();$('tab-'+t).focus()}};
     const saved=state.companies[symbol]?.scenarios;if(saved&&Object.keys(NAMES).every(k=>saved[k]&&typeof saved[k]==='object'))current.scenarios=structuredClone(saved);
     render();if(!$('company-dialog').open)$('company-dialog').showModal();
-    try{if(row.attemptedAt&&row.cik){const detail=await getJSON(SEC_DATA_BASE+encodeURIComponent(symbol)+'.json');if(token!==serial)return;if(!Array.isArray(detail.annual)||detail.symbol!==symbol)throw Error('États financiers non disponibles.');current.detail=detail;cacheFacts(symbol,detail);if(!saved&&!current.edited)current.scenarios=MPV.defaults(detail);render();$('company-load-state').textContent='Comptes annuels SEC · clôture '+(detail.periodEnd||'non disponible')+' · '+(detail.currency||'devise indisponible');drawResearch()}else $('company-load-state').textContent='Collecte SEC encore en attente. Le DCF manuel reste disponible.'}
+    try{if(row.attemptedAt&&row.cik){const detail=await getJSON(SEC_DATA_BASE+encodeURIComponent(symbol)+'.json',{signal:current.controller.signal});if(token!==serial)return;if(!Array.isArray(detail.annual)||detail.symbol!==symbol||!detail.annual.every(r=>r&&typeof r==='object'&&MP.validDate(r.end)))throw Error('États financiers non disponibles.');current.detail=detail;cacheFacts(symbol,detail);if(!saved&&!current.edited)current.scenarios=MPV.defaults(detail);render();$('company-load-state').textContent='Comptes annuels SEC · clôture '+(detail.periodEnd||'non disponible')+' · '+(detail.currency||'devise indisponible');drawResearch()}else $('company-load-state').textContent='Collecte SEC encore en attente. Le DCF manuel reste disponible.'}
     catch(e){if(token===serial)$('company-load-state').textContent=safeError(e)}
     if(token===serial&&s.key&&!storageLocked)refreshQuote();
   }
-  $('company-dialog').addEventListener('close',()=>{serial++;current=null});
+  $('company-dialog').addEventListener('close',()=>{if($('company-dialog').open)return;serial++;current?.controller.abort();current=null});
   $('valuation-threshold').value=state.threshold*100;
   $('valuation-settings').onsubmit=e=>{e.preventDefault();const raw=$('valuation-threshold').value, threshold=raw.trim()===''?NaN:Number(raw)/100;if(!MPV.finite(threshold)||threshold<0||threshold>=1){$('valuation-settings-status').textContent='Choisis un seuil entre 0 % inclus et 100 % exclu.';return}try{write({...state,threshold});$('valuation-settings-status').textContent='Seuil enregistré.';drawResearch()}catch(e){$('valuation-settings-status').textContent=safeError(e)}};
   $('dcf-export').onclick=()=>{const url=URL.createObjectURL(new Blob([storageIssue&&analysisOriginal?analysisOriginal:JSON.stringify({version:4,...state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='hypotheses-dcf.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
