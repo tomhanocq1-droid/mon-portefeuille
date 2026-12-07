@@ -4,6 +4,7 @@
   const finite = x => typeof x === 'number' && Number.isFinite(x);
   const divide = (a, b) => finite(a) && finite(b) && b > 0 ? a / b : null;
   const DAY = 86400000;
+  const shareRisk = detail => detail?.shareBasisRisk || detail?.splitAfterPeriod || (detail?.version!==3 && detail?.splitDetected);
   function dcf(a) {
     const errors = [];
     if (!a || !['fcff', 'fcfe', 'fcfe-proxy'].includes(a.method)) errors.push('Choisis une méthode de flux.');
@@ -39,12 +40,22 @@
     const eligible = result.valid && result.perShare > 0 && reviewed && quoteUsable(quote, assumptions.currency, now) && finite(threshold) && threshold >= 0 && threshold < 1;
     const compare = eligible ? comparison(result.perShare, quote.price) : { safety: null, upside: null };
     const valuation = eligible ? compare.safety + 1e-12 >= threshold : null;
-    return { ...compare, intrinsic: result.valid ? result.perShare : null, valuation, known, passed, global: known === 6 && valuation !== null ? passed + Number(valuation) : null, reviewed, result };
+    const indicative = result.valid && result.perShare>0 && quoteUsable(quote,assumptions.currency,now) ? comparison(result.perShare,quote.price) : {safety:null,upside:null};
+    const reason = !result.valid ? 'Hypothèses DCF incomplètes ou invalides.' : result.perShare<=0 ? 'Valeur des capitaux propres non positive.' : !quote ? 'Cours à charger à l’ouverture de la fiche.' : !quoteUsable(quote,assumptions.currency,now) ? 'Cours trop ancien, futur ou dans une autre devise.' : !reviewed ? 'Hypothèses à vérifier et enregistrer ; simulation indicative.' : '';
+    return { ...compare, indicativeSafety:indicative.safety,indicativeUpside:indicative.upside,reason,intrinsic: result.valid ? result.perShare : null, valuation, known, passed, global: known === 6 && valuation !== null ? passed + Number(valuation) : null, reviewed, result };
   }
   function sensitivity(a) {
+    if (!finite(a?.discount) || !finite(a?.terminal)) return {discounts:[],terminals:[],cells:[],reason:'Renseigne le taux d’actualisation et la croissance terminale pour afficher la sensibilité.'};
     const discounts = [-.02, -.01, 0, .01, .02].map(x => a.discount + x);
     const terminals = [-.01, -.005, 0, .005, .01].map(x => a.terminal + x);
     return { discounts, terminals, cells: discounts.map(discount => terminals.map(terminal => dcf({ ...a, discount, terminal }).perShare)) };
+  }
+  function scenarioRecord(record, name, candidate, defaults, draft = false) {
+    if (!['pessimistic','central','optimistic'].includes(name)) throw Error('Scénario inconnu.');
+    const scenarios={...defaults,...record?.scenarios}, drafts={...record?.drafts};
+    if(draft)drafts[name]=structuredClone(candidate);
+    else {if(!dcf(candidate).valid)throw Error('Hypothèses invalides : scénario non enregistré.');scenarios[name]=structuredClone(candidate);delete drafts[name]}
+    return {...record,scenarios,drafts};
   }
   function metrics(detail, quote, history = [], now = Date.now()) {
     const annual = detail?.annual || [], a = annual[0];
@@ -52,7 +63,8 @@
     const age = a?.end ? (now - Date.parse(a.end)) / DAY : Infinity;
     if (!a || age > 550 || age < 0 || !quoteUsable(quote, detail.currency, now)) return { ...empty, reason: 'Cours récent et comptes annuels comparables nécessaires.' };
     // Issuer-wide XBRL shares cannot price an ADR or a specific class without conversion.
-    if (detail.shareBasisRisk || detail.splitDetected) return { ...empty, reason: 'Périmètre des actions à vérifier (ADR, classes ou fractionnement). Aucun ratio par action automatique.' };
+    if (shareRisk(detail)) return { ...empty, reason: 'Périmètre des actions à vérifier (ADR, classes ou fractionnement). Aucun ratio par action automatique.' };
+    const cashFlow=finite(a.fcf)?a.fcf:a.fcfExpanded, fcfBasis=finite(a.fcf)?'corporels':finite(a.fcfExpanded)?'corporels et incorporels':'indisponible';
     const marketCap = finite(a.outstanding) && a.outstanding > 0 ? quote.price * a.outstanding : null;
     const ev = finite(marketCap) && finite(a.netDebt) && finite(a.preferredEquity) && finite(a.noncontrolling) ? marketCap + a.netDebt + a.preferredEquity + a.noncontrolling : null;
     const samples = annual.slice(0, 5).map(r => {
@@ -61,19 +73,19 @@
       return p && p.currency === detail.currency ? divide(p.close, r.eps) : null;
     });
     const contiguous = annual.slice(0, 5).every((r, i, rows) => r && (!i || Math.abs((Date.parse(rows[i-1].start) - Date.parse(r.end)) / DAY - 1) <= 7));
-    return { marketCap, ev, pe: divide(quote.price, a.eps), historicalPE: samples.length === 5 && contiguous && samples.every(finite) ? samples.reduce((x, y) => x + y, 0) / 5 : null,
-      evEbitda: finite(ev) && ev > 0 ? divide(ev, a.ebitda) : null, evFcf: finite(ev) && ev > 0 ? divide(ev, a.fcf) : null,
-      priceFcf: divide(marketCap, a.fcf), fcfYield: divide(a.fcf, marketCap), period: a.end, currency: detail.currency,
-      reason: 'Ratios sur le dernier exercice annuel, pas TTM. Capitalisation estimée avec les actions de clôture ; EV indisponible si préférentielles ou intérêts minoritaires non renseignés.' };
+    return { marketCap, ev, pe: divide(quote.price, a.eps), historicalPE: !detail.splitDetected && samples.length === 5 && contiguous && samples.every(finite) ? samples.reduce((x, y) => x + y, 0) / 5 : null,
+      evEbitda: finite(ev) && ev > 0 ? divide(ev, a.ebitda) : null, evFcf: finite(ev) && ev > 0 ? divide(ev, cashFlow) : null,
+      priceFcf: divide(marketCap, cashFlow), fcfYield: divide(cashFlow, marketCap), fcfBasis, period: a.end, currency: detail.currency,
+      reason: 'Ratios sur le dernier exercice annuel, pas TTM. '+(fcfBasis==='corporels et incorporels'?'FCF élargi : investissements corporels et incorporels déduits. ':'')+'Capitalisation estimée avec les actions de clôture ; EV indisponible si préférentielles ou intérêts minoritaires non renseignés.' };
   }
   function defaults(detail, now = Date.now()) {
     const a = detail?.annual?.[0], age = a ? now - Date.parse(a.end) : Infinity, recent = age >= 0 && age <= 550 * DAY;
     return Object.fromEntries([['pessimistic', .02, .12, .01], ['central', .05, .10, .02], ['optimistic', .08, .09, .025]].map(([key, growth, discount, terminal]) => [key, {
-      method: 'fcfe-proxy', fcf: recent && finite(a.fcf) ? a.fcf : null, growth, discount, terminal, years: 5,
-      netDebt: recent ? a.netDebt ?? null : null, shares: recent && !detail.shareBasisRisk && !detail.splitDetected ? a.outstanding ?? null : null,
-      currency: detail?.currency || 'USD', sourcePeriod: a?.end || null, confirmed: false, reviewedAt: null, source: 'SEC + hypothèses proposées'
+      method: 'fcfe-proxy', fcf: recent ? finite(a.fcf) ? a.fcf : finite(a.fcfExpanded) ? a.fcfExpanded : null : null, growth, discount, terminal, years: 5,
+      netDebt: recent ? a.netDebt ?? null : null, shares: recent && !shareRisk(detail) ? a.outstanding ?? null : null,
+      currency: detail?.currency || 'USD', sourcePeriod: a?.end || null, fcfBasis:finite(a?.fcf)?'corporels':finite(a?.fcfExpanded)?'corporels et incorporels':null, confirmed: false, reviewedAt: null, source: 'SEC + hypothèses proposées'
     }]));
   }
-  const api = { finite, divide, dcf, comparison, quoteUsable, assessment, sensitivity, metrics, defaults };
+  const api = { finite, divide, dcf, comparison, quoteUsable, assessment, sensitivity, scenarioRecord, metrics, defaults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MPV = api;
 })(globalThis);

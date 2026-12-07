@@ -1,5 +1,5 @@
 // Conservative SEC Company Facts normalization. No inferred zeroes or interpolated facts.
-export const VERSION = 2;
+export const VERSION = 3;
 const finite = n => typeof n === 'number' && Number.isFinite(n);
 const days = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000;
 const forms = new Set(['10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A']);
@@ -7,14 +7,24 @@ const tags = {
   revenue: ['RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'Revenues', 'SalesRevenueNet'],
   cfo: ['NetCashProvidedByUsedInOperatingActivities'],
   capex: ['PaymentsToAcquirePropertyPlantAndEquipment'],
+  productiveCapex: ['PaymentsToAcquireProductiveAssets'], intangibleCapex: ['PaymentsToAcquireIntangibleAssets'],
   ebit: ['OperatingIncomeLoss'], assets: ['Assets'], currentLiabilities: ['LiabilitiesCurrent'],
   cash: ['CashAndCashEquivalentsAtCarryingValue'], shares: ['WeightedAverageNumberOfSharesOutstandingBasic'],
   debtCurrent: ['DebtCurrent'], debtNoncurrent: ['LongTermDebtNoncurrent'],
   shortDebt: ['ShortTermBorrowings'], currentLongDebt: ['LongTermDebtCurrent'],
+  longDebt: ['LongTermDebt'], commercialPaper: ['CommercialPaper'],
   netIncome: ['NetIncomeLoss'], eps: ['EarningsPerShareDiluted'],
   depreciation: ['DepreciationDepletionAndAmortization'],
+  tangibleDepreciation: ['Depreciation'], intangibleAmortization: ['AmortizationOfIntangibleAssets'],
   equity: ['StockholdersEquity'], outstanding: ['CommonStockSharesOutstanding'],
   preferredEquity: ['PreferredStockValue'], noncontrolling: ['MinorityInterest']
+};
+export const CONCEPTS = Object.values(tags).flat();
+// Issuer-specific scopes checked against the actual statements, restricted to the reviewed periods.
+// LongTermDebt is a TOTAL for Microsoft and NONCURRENT on Adobe's balance sheet: no universal alias.
+const verifiedDebtScopes = {
+  789019: {periods:['2025-06-30','2026-06-30'],scope:'total',url:'https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm',note:'Note 10 : total de la dette, hors locations, comprenant la partie courante.'},
+  796343: {periods:['2024-11-29','2025-11-28'],scope:'noncurrent',url:'https://www.sec.gov/Archives/edgar/data/796343/000079634326000003/adbe-20251128.htm',note:'Bilan consolidé : dette à long terme présentée hors partie courante.'}
 };
 function candidates(facts, names, unit, duration) {
   return names.flatMap((tag, priority) => (facts[tag]?.units?.[unit] || []).filter(f =>
@@ -54,21 +64,32 @@ export function normalizeCompany(payload, security, now = new Date()) {
   const annual = periods.map(period => {
     if (!period) return null;
     const inputs = {};
-    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, ['shares', 'outstanding'].includes(key) ? 'shares' : key === 'eps' ? 'USD/shares' : unit, period, ['revenue', 'cfo', 'capex', 'ebit', 'shares', 'netIncome', 'eps', 'depreciation'].includes(key));
+    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, ['shares', 'outstanding'].includes(key) ? 'shares' : key === 'eps' ? 'USD/shares' : unit, period, ['revenue', 'cfo', 'capex', 'productiveCapex', 'intangibleCapex', 'ebit', 'shares', 'netIncome', 'eps', 'depreciation', 'tangibleDepreciation', 'intangibleAmortization'].includes(key));
     const v = key => inputs[key]?.value ?? null;
-    const fcf = finite(v('cfo')) && finite(v('capex')) && v('capex') >= 0 ? v('cfo') - v('capex') : null;
+    const capex = finite(v('capex')) ? v('capex') : finite(v('productiveCapex')) && finite(v('intangibleCapex')) && v('productiveCapex')>=v('intangibleCapex') ? v('productiveCapex')-v('intangibleCapex') : null;
+    const fcf = finite(v('cfo')) && finite(capex) && capex >= 0 ? v('cfo') - capex : null;
+    // Broader capex includes intangibles. Expose an alternative, without changing the six historical criteria.
+    const fcfExpanded = finite(v('cfo')) && finite(v('productiveCapex')) && v('productiveCapex')>=0 ? v('cfo')-v('productiveCapex') : null;
     const ce = finite(v('assets')) && finite(v('currentLiabilities')) ? v('assets') - v('currentLiabilities') : null;
     // DebtCurrent already includes short-term borrowings: do not add them twice.
     let debt = finite(v('debtCurrent')) && finite(v('debtNoncurrent')) ? v('debtCurrent') + v('debtNoncurrent') : null;
     if (debt === null && ['shortDebt', 'currentLongDebt', 'debtNoncurrent'].every(k => finite(v(k)))) debt = v('shortDebt') + v('currentLongDebt') + v('debtNoncurrent');
+    const verified=verifiedDebtScopes[Number(security.cik ?? payload.cik)];
+    if(debt===null && verified?.periods.includes(period.end) && finite(v('longDebt'))){
+      if(verified.scope==='total')debt=v('longDebt');
+      else if(finite(v('debtCurrent')))debt=v('debtCurrent')+v('longDebt');
+      if(debt!==null)inputs.debtScope={...inputs.longDebt,tag:'Périmètre vérifié : '+inputs.longDebt.tag,note:verified.note,sourceURL:verified.url};
+    }
     const netDebt = finite(debt) && finite(v('cash')) ? debt - v('cash') : null;
-    const ebitda = finite(v('ebit')) && finite(v('depreciation')) && v('depreciation') >= 0 ? v('ebit') + v('depreciation') : null;
-    return { ...period, revenue: v('revenue'), fcf, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), netIncome: v('netIncome'), eps: v('eps'), depreciation: v('depreciation'), equity: v('equity'), outstanding: v('outstanding'), preferredEquity: v('preferredEquity'), noncontrolling: v('noncontrolling'), ebitda, operatingMargin: ratio(v('ebit'), v('revenue')), netMargin: ratio(v('netIncome'), v('revenue')), roe: ratio(v('netIncome'), v('equity')), inputs };
+    const depreciation = finite(v('depreciation')) ? v('depreciation') : ['tangibleDepreciation','intangibleAmortization'].every(k=>finite(v(k))&&v(k)>=0) ? v('tangibleDepreciation')+v('intangibleAmortization') : null;
+    const ebitda = finite(v('ebit')) && finite(depreciation) && depreciation >= 0 ? v('ebit') + depreciation : null;
+    return { ...period, revenue: v('revenue'), fcf, fcfExpanded, capex, fcfExpandedScope:fcfExpanded!==null?'CFO − investissements corporels et incorporels publiés':null, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), netIncome: v('netIncome'), eps: v('eps'), depreciation, equity: v('equity'), outstanding: v('outstanding'), preferredEquity: v('preferredEquity'), noncontrolling: v('noncontrolling'), ebitda, operatingMargin: ratio(v('ebit'), v('revenue')), netMargin: ratio(v('netIncome'), v('revenue')), roe: ratio(v('netIncome'), v('equity')), inputs };
   });
   const a = annual[0], z = annual[5];
   const continuous = periods.slice(0, 6).every(Boolean) && periods.slice(1, 6).every((p, i) => Math.abs(days(periods[i].start, p.end) - 1) <= 7);
   const continuousFive = periods.slice(0,5).every(Boolean) && periods.slice(1,5).every((p,i) => Math.abs(days(periods[i].start,p.end)-1)<=7);
   const split = Object.entries(facts).some(([tag, value]) => /StockSplit.*(Ratio|Factor)|Stock.*SplitConversionRatio/i.test(tag) && Object.values(value.units || {}).flat().some(f => finite(f.val) && f.val !== 1 && f.end >= (periods[5]?.end || latest) && f.end <= latest));
+  const splitAfterPeriod = Object.entries(facts).some(([tag,value])=>/StockSplit.*(Ratio|Factor)|Stock.*SplitConversionRatio/i.test(tag)&&Object.values(value.units||{}).flat().some(f=>finite(f.val)&&f.val!==1&&f.end>latest));
   const shareRatio = ratio(a?.shares, z?.shares);
   const values = [continuous ? growth(a?.revenue, z?.revenue) : null, continuous ? growth(a?.fcf, z?.fcf) : null,
     continuousFive ? mean(annual.slice(0, 5).map(r => r?.roce)) : null, ratio(a?.netDebt, a?.fcf),
@@ -84,7 +105,7 @@ export function normalizeCompany(payload, security, now = new Date()) {
   ].map((reason, i) => values[i] === null ? reason : null);
   const stale = days(now.toISOString().slice(0, 10), latest) > 550;
   const shareBasisRisk = /depositary|\bADR\b|\bclass\s+[A-Z]\b/i.test(security.name || '');
-  return { ...base, status: stale ? 'stale' : values.some(finite) ? 'ready' : 'unavailable', currency: unit, periodEnd: latest, year: +latest.slice(0, 4), annual, values: stale ? Array(6).fill(null) : values, reasons: stale ? Array(6).fill('Dernier exercice trop ancien (plus de 550 jours).') : reasons, splitDetected: split, shareBasisRisk };
+  return { ...base, status: stale ? 'stale' : values.some(finite) ? 'ready' : 'unavailable', currency: unit, periodEnd: latest, year: +latest.slice(0, 4), annual, values: stale ? Array(6).fill(null) : values, reasons: stale ? Array(6).fill('Dernier exercice trop ancien (plus de 550 jours).') : reasons, splitDetected: split, splitAfterPeriod, shareBasisRisk };
 }
 export function parseNasdaq(text, mapping) {
   const [header, ...lines] = text.trim().split(/\r?\n/), columns = header.split('|');

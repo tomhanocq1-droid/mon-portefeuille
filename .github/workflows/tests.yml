@@ -24,6 +24,7 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/pwa-update-browser.mjs
@@ -35,6 +36,7 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/pwa-update-browser.mjs

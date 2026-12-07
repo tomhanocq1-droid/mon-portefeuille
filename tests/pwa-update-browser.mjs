@@ -14,7 +14,7 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');let file=u.pathname.replace(/^\/mon-portefeuille\//,'')||'index.html';if(file.includes('..'))throw Error('path');
  let body=file==='index.html'?html:file==='sw.js'&&deployment==='legacy'?legacyWorker:await readFile(resolve(root,file));
- if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v=4.0.1','').replace('<script src="boot.js"></script>','').replace('v4.0.1','v4.0.0');
+ if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v=4.1.0','').replace('<script src="boot.js"></script>','').replace('v4.1.0','v4.0.0');
  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'})[extname(file)]||'text/plain','Cache-Control':'no-store'});res.end(body);
  }catch{res.writeHead(404);res.end('Not found')}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port+'/mon-portefeuille/';
@@ -32,14 +32,14 @@ try{
  check(errors.length===0,'aucune exception de version pendant la transition');
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  // CacheStorage creates a name at install start. Wait for activation AND populated entries.
- await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r.installing||r.waiting||r.active?.state!=='activated'||(await caches.keys()).includes('portefeuille-v4-valuation'))return false;const c=await caches.open('portefeuille-v4-0-1'),response=await c.match(new URL('./',location.href).href);return !!response&&(await response.text()).includes('>v4.0.1</span>')});
- const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1');return(await c.match(new URL('./',location.href).href)).text()});
- check(cachedHTML.includes('>v4.0.1</span>'),'le cache installé contient le nouveau document HTML');
+ await (async()=>{for(let attempt=0;attempt<400;attempt++){if(await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r.installing||r.waiting||r.active?.state!=='activated'||(await caches.keys()).includes('portefeuille-v4-valuation'))return false;const c=await caches.open('portefeuille-v4-1-0'),response=await c.match(new URL('./',location.href).href);return !!response&&(await response.text()).includes('>v4.1.0</span>')}))return;await page.waitForTimeout(50)}throw Error('Activation du cache incomplète après 20 secondes')})();
+ const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-1-0');return(await c.match(new URL('./',location.href).href)).text()});
+ check(cachedHTML.includes('>v4.1.0</span>'),'le cache installé contient le nouveau document HTML');
  await page.goto(origin);
- check((await page.locator('.device-tag').textContent())==='v4.0.1','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
+ check((await page.locator('.device-tag').textContent())==='v4.1.0','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
- const keys=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-0-1');return(await c.keys()).map(r=>r.url)});
- check(keys.some(k=>k.endsWith('company.js?v=4.0.1'))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ const keys=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v4-1-0');return(await c.keys()).map(r=>r.url)});
+ check(keys.some(k=>k.endsWith('company.js?v=4.1.0'))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();

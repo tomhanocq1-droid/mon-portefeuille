@@ -54,7 +54,7 @@ for (const row of todo) {
   console.log(`${row.symbol}: ${row.status}, ${row.values.filter(v => v !== null).length}/6 évaluables`);
 }
 for (const row of rows) if (!row.cik) Object.assign(row, { status: 'unavailable', values: Array(6).fill(null), reasons: Array(6).fill('Correspondance CIK SEC indisponible.'), attemptedAt: now });
-const index = { version: VERSION, generatedAt: now, universeSource: 'Nasdaq Trader nasdaqlisted.txt + SEC company_tickers_exchange.json', sourceDate: listing.match(/File Creation Time: ([^|\r\n]+)/)?.[1] || null, total: rows.length, processed: rows.filter(r => r.attemptedAt).length, ready: rows.filter(r => r.status === 'ready').length, companies: rows };
+const index = { version: 2, normalizationVersion: VERSION, generatedAt: now, universeSource: 'Nasdaq Trader nasdaqlisted.txt + SEC company_tickers_exchange.json', sourceDate: listing.match(/File Creation Time: ([^|\r\n]+)/)?.[1] || null, total: rows.length, processed: rows.filter(r => r.cik && r.attemptedAt).length, pending: rows.filter(r=>r.cik&&!r.attemptedAt).length, unmapped:rows.filter(r=>!r.cik).length, ready: rows.filter(r => r.status === 'ready').length, companies: rows };
 for (const [name, data] of [...staged, ['index.json', index]]) {
   const path = resolve(output, name); await writeFile(path + '.tmp', JSON.stringify(data) + '\n'); await rename(path + '.tmp', path);
 }

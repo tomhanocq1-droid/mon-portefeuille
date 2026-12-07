@@ -78,9 +78,9 @@
     const cancelled = new Promise((resolve,reject) => {abort=()=>reject(signal.reason);if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true})});
     return Promise.race([next,cancelled]).finally(() => {activeRequests.delete(controller);clearTimeout(deadline);signal.removeEventListener('abort',abort);callerSignal?.removeEventListener('abort',cancel)});
   }
-  async function cached(id, ttl, loader, signal, force = false) {
+  async function cached(id, ttl, loader, signal, force = false, onStatus) {
     signal?.throwIfAborted();
-    if (!force && memory[id] && Date.now() - memory[id].at < ttl) return memory[id].data;
+    if (!force && memory[id] && Date.now() - memory[id].at < ttl) {onStatus?.('Cache local · aucune requête envoyée');return memory[id].data;}
     if (pending.has(id) && !pending.get(id).signal?.aborted) return pending.get(id).promise;
     const promise = loader().then(data => { signal?.throwIfAborted();memory[id] = { at: Date.now(), data }; persist(); return data; }).finally(() => {if(pending.get(id)?.promise===promise)pending.delete(id)});
     pending.set(id, {promise,signal}); return promise;
@@ -88,7 +88,7 @@
   const apiURL = (path, params) => 'https://api.twelvedata.com/' + path + '?' + new URLSearchParams({ ...params, apikey: s.key });
   async function quote(symbol, options = {}) {
     if (!s.key) throw Error('Ajoute ta clé Twelve Data dans Réglages pour afficher les cours.');
-    return cached('quote:'+symbol, 15*60000, async () => normalizeQuote(await getJSON(apiURL('quote', {symbol, exchange:'NASDAQ'}),options), symbol), options.signal);
+    return cached('quote:'+symbol, 15*60000, async () => normalizeQuote(await getJSON(apiURL('quote', {symbol, exchange:'NASDAQ'}),options), symbol), options.signal, options.force, options.onStatus);
   }
   async function history(symbol, kind = 'daily', options = {}) {
     if (!s.key) throw Error('La courbe nécessite ta clé Twelve Data.');
@@ -97,7 +97,7 @@
       const rows = normalizeHistory(await getJSON(apiURL('time_series', {symbol, exchange:'NASDAQ', ...params}),options), symbol, params.adjust);
       if (!rows.length) throw Error('Aucun historique disponible pour cette période avec cette source.');
       return rows;
-    }, options.signal);
+    }, options.signal, options.force, options.onStatus);
   }
   root.MPMarket = { ...pure, request, quote, history, peek: symbol => memory['quote:'+symbol]?.data || null };
 })(globalThis);

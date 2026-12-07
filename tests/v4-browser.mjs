@@ -48,7 +48,7 @@ try{
  await page.locator('#dcf-sensitivity').scrollIntoViewIfNeeded();await page.locator('#company-back').click();check(!await page.locator('#company-dialog').isVisible(),'retour au screener accessible après défilement');await page.locator('[data-score="7"]').click();
  check(await page.locator('.stock-card').count()===1,'filtre utilise uniquement le scénario enregistré valide');
  await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="valuation"]').click();
- check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','hypothèses enregistrées persistantes');
+ check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='10','brouillon non enregistré conservé après rechargement');await page.locator('#dcf-revert').click();check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','retour aux hypothèses enregistrées');
  check(await page.locator('#dcf-form [name="confirmed"]').isChecked(),'validation personnelle persistante');
  for(const width of [320,393,402,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.getElementById('company-dialog').scrollWidth<=document.getElementById('company-dialog').clientWidth+1),'fiche sans débordement à '+width+'px')}
  await page.locator('[data-company-tab="financials"]').click();check(await page.locator('#financial-metric option').count()===14,'14 indicateurs financiers');

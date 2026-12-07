@@ -66,6 +66,11 @@
       return !finite(value) ? null : rule[2] === 'gt' ? value > rule[1] : rule[2] === 'lt' ? value < rule[1] : value <= rule[1];
     });
   }
+  function collectionProgress(rows) {
+    const mapped=rows.filter(r=>r.cik),analyzed=mapped.filter(r=>r.attemptedAt);
+    return {total:rows.length,mapped:mapped.length,analyzed:analyzed.length,pending:mapped.length-analyzed.length,unmapped:rows.length-mapped.length,complete:analyzed.filter(r=>checks(r).every(v=>v!==null)).length};
+  }
+  function qualityMatch(checks, minimum) {return checks.length===6&&checks.every(v=>v!==null)&&checks.filter(Boolean).length>=minimum;}
   function monthCells(year, month) {
     const start = new Date(year, month, 1, 12), offset = (start.getDay() + 6) % 7;
     return Array.from({ length: 42 }, (_, i) => { const d = new Date(year, month, i - offset + 1, 12); return { date: localISO(d), day: d.getDate(), inMonth: d.getMonth() === month }; });
@@ -85,7 +90,7 @@
     }
     return [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol));
   }
-  const api = { finite, localISO, validDate, validateTrades, validateState, calculate, rules, checks, monthCells, dayDistance, normalizeEvents };
+  const api = { finite, localISO, validDate, validateTrades, validateState, calculate, rules, checks, qualityMatch, collectionProgress, monthCells, dayDistance, normalizeEvents };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP = api;
 })(globalThis);
