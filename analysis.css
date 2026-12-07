@@ -6,3 +6,6 @@
 .company-sticky{display:flex;position:sticky;top:0;z-index:5;background:#ffffffed;backdrop-filter:blur(16px);border-bottom:1px solid #e6eaf0}.company-sticky .company-tabs{position:static;flex:1;min-width:0;border-bottom:0;background:transparent;padding-right:2px}.company-back{background:transparent;color:#738097;flex:0 0 42px;border-radius:0;font-size:23px;padding:4px 8px;align-self:stretch}.company-back:focus-visible{outline-offset:-3px}.valuation-coverage summary{cursor:pointer;min-height:32px;padding:7px 0;color:#6b7b95}.valuation-coverage p{margin:4px 0 12px;font-size:12px}.screener-sort{margin-bottom:4px}.screen-hero p{margin-bottom:12px}
 
 .quote-reference small{right:auto;left:4px}
+.valuation-gauge.is-unavailable .gauge-track{background:#d7dce5}.company-tabs{scroll-padding-inline:12px}.scenario-bar strong{white-space:normal;overflow-wrap:anywhere}.source-year small{overflow-wrap:anywhere}
+
+.stock-main small.valuation-line{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45;overflow-wrap:anywhere}

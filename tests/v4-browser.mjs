@@ -23,7 +23,7 @@ try{
  await page.route('**/data/sec/TEST.json',route=>route.fulfill({json:detail}));
  await page.clock.install({time:new Date(now)});
  await page.addInitScript(p=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(p))},portfolio);
- await page.goto(origin);await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('quotas'));
+ await page.goto(origin);await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('quota'));
  await page.clock.fastForward(10000);await page.waitForFunction(()=>document.getElementById('company-heading').textContent.includes('64 USD'));
  check(await page.locator('[role="tab"]').count()===5,'cinq sous-onglets');
  check((await page.locator('#company-heading').textContent()).includes('—/7'),'aucun score global avant validation DCF');
@@ -48,7 +48,7 @@ try{
  await page.locator('#dcf-sensitivity').scrollIntoViewIfNeeded();await page.locator('#company-back').click();check(!await page.locator('#company-dialog').isVisible(),'retour au screener accessible après défilement');await page.locator('[data-score="7"]').click();
  check(await page.locator('.stock-card').count()===1,'filtre utilise uniquement le scénario enregistré valide');
  await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="valuation"]').click();
- check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','hypothèses enregistrées persistantes');
+ check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='10','brouillon non enregistré conservé après rechargement');await page.locator('#dcf-revert').click();check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','retour aux hypothèses enregistrées');
  check(await page.locator('#dcf-form [name="confirmed"]').isChecked(),'validation personnelle persistante');
  for(const width of [320,393,402,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.getElementById('company-dialog').scrollWidth<=document.getElementById('company-dialog').clientWidth+1),'fiche sans débordement à '+width+'px')}
  await page.locator('[data-company-tab="financials"]').click();check(await page.locator('#financial-metric option').count()===14,'14 indicateurs financiers');

@@ -14,24 +14,40 @@ jobs:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    # Official image matching package-lock: browsers and system dependencies already installed.
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble@sha256:3bed4b1a12f2338642f3d8cba28e291deef3c66bd4a964bbeb3e57bbff511dbd
+      options: --ipc=host
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: node --test tests/*.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium webkit
       - name: Parcours mobile Chromium
         run: |
           node tests/browser.mjs
           node tests/v4-browser.mjs
+          node tests/debug-browser.mjs
+          node tests/v41-browser.mjs
+          node tests/pwa-update-browser.mjs
+          node tests/pwa-update-browser.mjs
+          node tests/pwa-update-browser.mjs
       - name: Parcours mobile WebKit
+        if: always()
         env:
           BROWSER_ENGINE: webkit
         run: |
           node tests/browser.mjs
           node tests/v4-browser.mjs
+          node tests/debug-browser.mjs
+          node tests/v41-browser.mjs
+          node tests/pwa-update-browser.mjs
+          node tests/pwa-update-browser.mjs
+          node tests/pwa-update-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
-        run: node tests/screenshots.mjs
+        run: |
+          node tests/screenshots.mjs
+          BROWSER_ENGINE=webkit node tests/screenshots.mjs
       - name: Conserver les captures pour revue
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
