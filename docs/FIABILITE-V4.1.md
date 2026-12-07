@@ -39,6 +39,8 @@ Le catalogue garde son schéma public version 2 pour les anciennes PWA ; le norm
 
 Les stockages `mp-v1`, `mp-analysis-v4` et les autres clés existantes sont conservés. Les brouillons ajoutent un champ facultatif aux hypothèses existantes ; les scénarios enregistrés restent en place. Aucune suppression des données de Safari n'est nécessaire pour installer la mise à jour.
 
+L’exécution initiale du dernier lot a dépassé son délai pendant le téléchargement de dépendances depuis un miroir Ubuntu très lent. La CI utilise désormais [l’image officielle Playwright](https://playwright.dev/docs/docker), alignée sur la version du verrou npm et fixée par son empreinte, avec navigateurs et dépendances préinstallés. Tous les contrôles de l’application restent actifs.
+
 ## Limites et suite de l'audit
 
 Ce lot corrige les défauts reproduits ; il ne constitue pas encore une revue exhaustive de chaque bouton, de chaque période de graphique et du clavier sur un iPhone physique. WebKit en émulation ne remplace pas cet essai matériel. Les quotas, refus et réponses Twelve Data sont testés avec des réponses simulées ; la disponibilité réelle de chaque marché dépend de l'accès gratuit de la clé de l'utilisateur, qui n'a pas été extraite de son appareil.
