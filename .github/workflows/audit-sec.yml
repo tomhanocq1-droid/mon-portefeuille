@@ -1,0 +1,27 @@
+name: Échantillon public SEC pour audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v4-1-reliability-audit]
+    paths: ['scripts/audit-sec-samples.mjs', '.github/workflows/audit-sec.yml']
+permissions:
+  contents: read
+jobs:
+  samples:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 50
+      - name: Collecter cinq états financiers publics
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: node scripts/audit-sec-samples.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sec-public-audit
+          path: .audit/sec/*.json
+          include-hidden-files: true
+          retention-days: 7
