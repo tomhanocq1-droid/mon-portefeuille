@@ -7,3 +7,5 @@
 
 .quote-reference small{right:auto;left:4px}
 .valuation-gauge.is-unavailable .gauge-track{background:#d7dce5}.company-tabs{scroll-padding-inline:12px}.scenario-bar strong{white-space:normal;overflow-wrap:anywhere}.source-year small{overflow-wrap:anywhere}
+
+.stock-main small.valuation-line{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45;overflow-wrap:anywhere}
