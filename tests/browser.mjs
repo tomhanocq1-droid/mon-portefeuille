@@ -33,7 +33,7 @@ try {
  check(await page.locator('.stock-card').count()===3,'catalogue complet affiché');
  await page.locator('[data-score="6"]').click();check(await page.locator('.stock-card').count()===1,'filtre 6/6 exact');
  await page.locator('[data-score="5"]').click();check(await page.locator('.stock-card').count()===2,'filtre 5/6 et 6/6');
- await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="financials"]').click();await page.locator('#annual-detail table').waitFor();await page.locator('[data-company-tab="criteria"]').click();check(await page.locator('.ratio-row').count()===6,'détail des six ratios et exercices');await page.locator('#close-company').click();
+ await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="financials"]').click();await page.locator('#annual-fold > summary').click();await page.locator('#annual-detail table').waitFor();await page.locator('[data-company-tab="criteria"]').click();check(await page.locator('.ratio-row').count()===7,'détail des six critères de qualité et de la valorisation');await page.locator('#close-company').click();
  await page.locator('[data-watch="FIVE"]').click();await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('.stock-card').first().waitFor();await page.locator('[data-score="watch"]').click();check(await page.locator('.stock-card').count()===2,'favoris persistants après rechargement');
  await page.locator('#research-query').fill('<img src=x onerror=alert(1)>');check(await page.locator('.stock-card').count()===0,'recherche malveillante rendue sans injection');
  await page.locator('[data-tab="calendar"]').click();await page.locator('#calendar-status').filter({hasText:'actualisé'}).waitFor();
@@ -48,13 +48,13 @@ try {
  for(const width of [320,393,440,1024]){await page.setViewportSize({width,height:900});check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'aucun débordement à '+width+'px')}
  check(fmpRequests===0,'aucun appel FMP');check(errors.length===0,'aucune erreur JavaScript : '+errors.join('; '));
 
- await page.locator('[data-tab="transactions"]').click();
+ await page.locator('[data-tab="home"]').click();await page.locator('[data-tab="transactions"]').click();
  const csv=Buffer.from('Date;Heure;Produit;ISIN;Quantité;Cours;Devise;Valeur EUR;Total EUR;ID\n02/01/2025;10:00;Titre de test;US0000000000;3;411,52;EUR;-1.234,56;-1.235,56;test-csv\n');
  await page.locator('#csv').setInputFiles({name:'degiro-test.csv',mimeType:'text/csv',buffer:csv});await page.locator('#confirmimport').click();
  const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')).trades.find(t=>t.id==='US0000000000'));
  check(imported.amount===1234.56&&imported.fee===1&&imported.qty===3,'import DEGIRO : décimales françaises et frais exacts');
  await page.locator('#csv').setInputFiles({name:'degiro-test.csv',mimeType:'text/csv',buffer:csv});await page.waitForFunction(()=>document.getElementById('preview').textContent.includes('0 nouvelles opérations'));check((await page.locator('#preview').textContent()).includes('0 nouvelles opérations'),'import répété sans doublon');
- await page.locator('[data-tab="settings"]').click();
+ await page.locator('[data-tab="home"]').click();await page.locator('[data-tab="settings"]').click();
  const downloadPromise=page.waitForEvent('download');await page.locator('#backup').click();const download=await downloadPromise;const backup=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
  check(!('key' in backup)&&!('fhKey' in backup)&&!('fmpKey' in backup),'export normal sans aucune clé');
  const beforeInvalid=await page.evaluate(()=>localStorage.getItem('mp-v1'));

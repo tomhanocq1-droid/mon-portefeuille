@@ -1,5 +1,6 @@
-const CACHE = 'portefeuille-v4-1-0';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js'].map(path => /\.(js|css)$/.test(path) ? path+'?v=4.1.0' : path);
+const CACHE = 'portefeuille-v5-0-0';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js'].map(path => /\.(js|css)$/.test(path) ? path+'?v=5.0.0' : path);
+const SEC_CACHE = 'mp-public-sec';
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('portefeuille-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {
@@ -12,7 +13,7 @@ self.addEventListener('fetch', event => {
   const sec = rawSEC || /^data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(relative);
   if ((!shell && !sec) || (sec && url.search)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
+    const cache = await caches.open(sec ? SEC_CACHE : CACHE);
     // Serve one coherent shell version; activation replaces the full shell atomically.
     if (shell) return (await cache.match(event.request)) || fetch(event.request);
     try {

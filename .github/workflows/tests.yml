@@ -27,10 +27,11 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/chart-ui-browser.mjs
+          node tests/chart-closed-browser.mjs
           node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
-          node tests/pwa-update-browser.mjs
-          node tests/pwa-update-browser.mjs
+          node tests/v5-browser.mjs
       - name: Parcours mobile WebKit
         if: always()
         env:
@@ -39,10 +40,11 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/chart-ui-browser.mjs
+          node tests/chart-closed-browser.mjs
           node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
-          node tests/pwa-update-browser.mjs
-          node tests/pwa-update-browser.mjs
+          node tests/v5-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
         run: |
@@ -54,4 +56,4 @@ jobs:
         with:
           name: apercus-iphone
           path: test-results/*.png
-          retention-days: 3
+          retention-days: 14

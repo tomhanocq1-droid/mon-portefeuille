@@ -52,7 +52,7 @@ try{
  await page.clock.fastForward(10000);await page.waitForFunction(()=>document.getElementById('company-heading').textContent.includes('70 USD'));
  check(calls.filter(c=>c.path==='/quote').length===beforeQuote+1,'fiche fermée : cotation en attente annulée sans crédit');
  check(calls.filter(c=>c.path==='/quote').at(-1).symbol==='BBB','seule la fiche encore ouverte reçoit son cours');
- await page.locator('[data-company-tab="financials"]').click();check(await page.locator('#annual-detail table').isVisible(),'états financiers accessibles après changement rapide de fiche');
+ await page.locator('[data-company-tab="financials"]').click();await page.locator('#annual-fold > summary').click();check(await page.locator('#annual-detail table').isVisible(),'états financiers accessibles après changement rapide de fiche');
  await page.screenshot({path:'test-results/debug-company-'+engine+'.png'});
  await page.locator('#close-company').click();await page.locator('[data-tab="home"]').click();mode='quota';
  const before429=calls.length;await page.locator('#refresh').click();await page.clock.fastForward(10000);await page.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
@@ -73,7 +73,7 @@ try{
  check(requested.length===8,'grand portefeuille : au maximum huit crédits par cycle');
  await rp.locator('#refresh').click();await rp.clock.fastForward(10000);await rp.waitForFunction(()=>JSON.parse(localStorage.getItem('mp-v1')).assets.P8.price===80);
  check(requested[8]==='P8','grand portefeuille : la neuvième position passe en premier au cycle suivant');
- await rp.locator('#refresh').click();await rp.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
+ await rp.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));check(await rp.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')).snapshots.at(-1).value===720),'grand portefeuille : la mesure complète est enregistrée');
  check((await rp.locator('#value').textContent()).includes('720'),'grand portefeuille : tous les cours finissent par être actualisés');
  await rotation.close();console.log(passed+' contrôles de déblocage réussis.');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
