@@ -35,3 +35,8 @@ function notifyUser(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
 }
+
+function feedbackOnTap() {
+  if(typeof navigator.vibrate!=='function'||!navigator.userActivation?.isActive||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  try { navigator.vibrate(8); } catch { /* Optional hardware feedback. */ }
+}

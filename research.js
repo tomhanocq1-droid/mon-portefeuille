@@ -12,7 +12,7 @@ function safeSummary(row) {
   return stale ? { ...row, values: Array(6).fill(null), status: 'stale', reasons: Array(6).fill('Exercice trop ancien : données à actualiser.') } : row;
 }
 
-let advancedFilters={}, companyIndex=new Map(), prepared=[], catalogDay='', secRequest=null;
+let advancedFilters={},screenOrder='quality', companyIndex=new Map(), prepared=[], catalogDay='', secRequest=null;
 const searchKey=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('fr');
 const criteriaLabels=['CA','FCF','ROCE','Dette','Actions','Marge','Prix'];
 const criterionNames=['Croissance du chiffre d’affaires','Croissance du FCF','ROCE moyen','Dette nette / FCF','Évolution des actions','Marge de FCF','Valorisation personnelle'];
@@ -44,7 +44,7 @@ function matchesAdvanced(row,v){
 }
 function drawResearch(){
   if(catalogDay!==MP.localISO())prepareCompanies();
-  const search=searchKey($('research-query').value.trim()),sort=$('screen-sort').value;
+  const search=searchKey($('research-query').value.trim()),sort=screenOrder;
   const byValue=['7','global6','quality-value'].includes(screenFilter)||sort!=='quality'||Object.keys(advancedFilters).length>0;
   const watch=new Set(s.watch), valuations=new Map();
   function valued(row){if(!valuations.has(row.symbol))valuations.set(row.symbol,valuationFor(row));return valuations.get(row.symbol);}
@@ -96,13 +96,12 @@ async function fetchSEC() {
   } finally { loadingSEC=false; $('research-refresh').disabled=false;if(!secData)drawResearch();document.dispatchEvent(new Event('mp-catalog')); }
 }
 function toggleWatch(symbol) {
-  try { const next = { ...s, watch: s.watch.includes(symbol) ? s.watch.filter(x => x !== symbol) : [...s.watch, symbol] }; save(next); s = next; drawResearch(); drawCalendar(); document.dispatchEvent(new Event("mp-watch")); } catch (e) { alert(safeError(e)); }
+  try { const next = { ...s, watch: s.watch.includes(symbol) ? s.watch.filter(x => x !== symbol) : [...s.watch, symbol] }; save(next); s = next; drawResearch(); drawCalendar(); document.dispatchEvent(new Event("mp-watch")); feedbackOnTap(); } catch (e) { alert(safeError(e)); }
 }
 async function showCompany(symbol) {
   try { if(!window.MPCompany)throw Error('La fiche n’a pas pu être chargée. Ferme puis rouvre l’application pour terminer sa mise à jour.');const startedOn=viewRevision;if(!secData)await loadSEC();if(startedOn!==viewRevision)return; if(!companyIndex.has(symbol)){notifyUser(secData?'Cette société ne figure pas dans le catalogue Nasdaq.':'Catalogue indisponible. Réessaie après actualisation.');return;} await window.MPCompany.open(symbol); }
   catch(error) { $('company-dialog').close();$('research-status').textContent='Fiche indisponible. '+safeError(error); }
 }
-$('screen-sort').onchange=()=>{screenLimit=50;drawResearch()};
 $('research-query').oninput = () => { screenLimit = 50; drawResearch(); };
 $('screen-more').onclick = () => { screenLimit += 50; drawResearch(); };
 $('research-refresh').onclick = loadSEC;

@@ -52,6 +52,7 @@ $('asset-form').onsubmit=e=>{
 };
 function fillFilters(){
   const form=$('filters-form'),sector=form.elements.sector,was=advancedFilters.sector||'';
+  $('screen-sort').value=screenOrder;
   const values=new Set(prepared.map(row=>row.sector||window.MPCompany?.sector(row.symbol)).filter(Boolean));
   if(was)values.add(was);
   sector.innerHTML='<option value="">Tous les secteurs</option>'+[...values].sort().map(v=>'<option>'+esc(v)+'</option>').join('');
@@ -61,11 +62,11 @@ function fillFilters(){
 }
 $('open-filters').onclick=()=>{fillFilters();openSheet('filters-dialog');};
 $('filters-form').onsubmit=e=>{
-  e.preventDefault();advancedFilters={};
+  e.preventDefault();advancedFilters={};screenOrder=$('screen-sort').value;
   for(const [key,val] of new FormData(e.target))if(val.trim()!=='')advancedFilters[key]=key==='sector'?val:Number(val);
   screenLimit=50;drawResearch();$('filters-dialog').close();
 };
-$('clear-advanced').onclick=()=>{advancedFilters={};$('screen-sort').value='quality';fillFilters();screenLimit=50;drawResearch();};
+$('clear-advanced').onclick=()=>{for(const el of $('filters-form').elements)if(el.name)el.value='';$('screen-sort').value='quality';};
 function drawFavorites(){
   const nextDates=new Map();
   for(const e of mergedEvents('all'))if(e.date>=MP.localISO()&&!nextDates.has(e.symbol))nextDates.set(e.symbol,e.date);

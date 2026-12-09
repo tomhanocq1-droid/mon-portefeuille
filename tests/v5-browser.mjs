@@ -35,6 +35,8 @@ try{
  await page.locator('#theme-choice').selectOption('light');await tab('screener');await page.locator('.stock-card').first().waitFor();
  check(await page.locator('.stock-card .check').count()===21,'sept critères accessibles pour chaque entreprise');
  await page.locator('#open-filters').click();await page.locator('#filters-form [name="growth"]').fill('15');await page.locator('#filters-form').getByRole('button',{name:'Appliquer'}).click();check(await page.locator('.stock-card').count()===1,'filtre financier et valeurs manquantes exclues');
+ await page.locator('#open-filters').click();await page.locator('#screen-sort').selectOption('yield');await page.locator('#clear-advanced').click();await page.locator('#filters-dialog [data-dismiss]').click();
+ check(await page.locator('.stock-card').count()===1,'fermer les filtres conserve la sélection appliquée');
  await tab('favorites');await page.locator('[data-fav-company="AAA"]').click();await page.locator('#company-heading').waitFor();
  await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('Comptes annuels'));await page.locator('[data-company-tab="financials"]').click();
  const chart=page.locator('#financial-chart svg');await chart.scrollIntoViewIfNeeded();const box=await chart.boundingBox();const touch={pointerType:'touch',pointerId:8,isPrimary:true,clientY:box.y+box.height/2};

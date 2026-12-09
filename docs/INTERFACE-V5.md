@@ -13,7 +13,7 @@ Les quatre onglets sont Accueil, Explorer, Favoris et Calendrier. La roue denté
 | Action | Accent `#2563EB`. Icônes de trait locales. Chaque bouton à icône seule possède un nom accessible. |
 | États financiers | Coche verte, croix rouge ou tiret gris. Les statuts et les messages donnent également leur signification en texte. |
 | Mesures | Espacement en multiples de 4 px, cible de 44 px lorsque la largeur le permet, champs à 16 px. Les tableaux défilent à l’intérieur de leur carte. |
-| Mouvement | Transition de 180 ms. La préférence système de réduction des animations les désactive. |
+| Mouvement | Transition de 180 ms. La préférence système de réduction des animations les désactive. Une action sur l’étoile peut déclencher une brève vibration si le navigateur et l’appareil la prennent en charge. |
 | Apparence | Clair par défaut. Sombre et Automatique sont disponibles dans Réglages. Le choix reste local dans `mp-appearance-v5`. |
 | Écrans | Les cartes de portefeuille, les listes, les filtres et les graphiques utilisent les variables de `app.css`. Les composants d’analyse de `analysis.css` partagent ces couleurs. |
 
