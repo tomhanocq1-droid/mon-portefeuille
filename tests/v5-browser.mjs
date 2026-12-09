@@ -13,13 +13,13 @@ let passed=0;
 function check(v,label){assert.ok(v,label);passed++;console.log('PASS V5 '+label);}
 try{
  const ctx=await browser.newContext({viewport:{width:402,height:874},isMobile:true,hasTouch:true,locale:'fr-FR'});
- const page=await ctx.newPage(),errors=[],providers=[];
+ const page=await ctx.newPage(),errors=[],providers=[];let detailOffline=false;
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.clock.install({time:new Date(now)});
  await page.addInitScript(seed=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(seed));},portfolio);
  await ctx.route(/^https:\/\//,route=>{providers.push(new URL(route.request().url()).hostname);return route.abort();});
  await page.route('**/data/sec/index.json',r=>r.fulfill({json:{version:3,companies:[row,{...row,symbol:'BBB',name:'Autre société',sector:null,values:[null,null,null,null,null,null]},{symbol:'WAIT',name:'En attente',cik:2}]}}));
- await page.route('**/data/sec/AAA.json',r=>r.fulfill({json:{...row,currency:'USD',annual:[{end:'2025-12-31',revenue:1e6}]}}));
+ await page.route('**/data/sec/AAA.json',r=>detailOffline?r.abort():r.fulfill({json:{...row,currency:'USD',annual:[{start:'2025-01-01',end:'2025-12-31',revenue:1e6,fcf:100e6,outstanding:10e6},{start:'2024-01-01',end:'2024-12-31',revenue:0.9e6}]}}));
  await page.goto(url);
  const tab=name=>page.locator('nav [data-tab="'+name+'"]').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
@@ -36,8 +36,11 @@ try{
  check(await page.locator('.stock-card .check').count()===21,'sept critères accessibles pour chaque entreprise');
  await page.locator('#open-filters').click();await page.locator('#filters-form [name="growth"]').fill('15');await page.locator('#filters-form').getByRole('button',{name:'Appliquer'}).click();check(await page.locator('.stock-card').count()===1,'filtre financier et valeurs manquantes exclues');
  await tab('favorites');await page.locator('[data-fav-company="AAA"]').click();await page.locator('#company-heading').waitFor();
+ await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('Comptes annuels'));await page.locator('[data-company-tab="financials"]').click();
+ const chart=page.locator('#financial-chart svg');await chart.scrollIntoViewIfNeeded();const box=await chart.boundingBox();const touch={pointerType:'touch',pointerId:8,isPrimary:true,clientY:box.y+box.height/2};
+ await chart.dispatchEvent('pointerdown',{...touch,buttons:1,clientX:box.x+2});check(await chart.getAttribute('aria-valuenow')==='0','lecture du premier exercice au toucher');await chart.dispatchEvent('pointermove',{...touch,buttons:0,clientX:box.x+box.width-2});check(await chart.getAttribute('aria-valuenow')==='1','glissement tactile des états financiers sans bouton enfoncé');await chart.dispatchEvent('pointercancel',touch);
  await page.goBack();await page.waitForFunction(()=>!document.getElementById('company-dialog').open);
- check(await page.locator('#favorite-list').isVisible(),'retour de fiche vers Favoris');
+ check(await page.locator('#favorite-list').isVisible(),'retour de fiche vers Favoris');check((await page.locator('.favorite-metrics').innerText()).includes('USD'),'valeur indicative issue des comptes mis en cache visible en favori');detailOffline=true;
  await tab('screener');check(await page.locator('.stock-card').count()===1,'filtre conservé en navigation');
  await page.locator('#open-filters').click();await page.locator('#clear-advanced').click();await page.locator('#filters-form').getByRole('button',{name:'Appliquer'}).click();
  await page.locator('[data-watch="BBB"]').click();await tab('favorites');check((await saved()).watch.join(',')==='AAA,BBB','liste de favoris historique réutilisée');
@@ -48,7 +51,7 @@ try{
  const id=(await saved()).manualEvents[0].id;await page.locator('[data-cal-edit]').click();await form.locator('[name="date"]').fill('2026-12-13');await page.locator('#cal-save').click();
  const events=(await saved()).manualEvents;check(events.length===1&&events[0].id===id&&events[0].date==='2026-12-13','modification de date en place');
  await tab('home');check((await page.locator('#home-next').innerText()).includes('13 décembre'),'prochain événement sur l’accueil');
- await page.locator('#home-next [data-event-company]').click();await page.locator('#company-heading').waitFor();await page.locator('#close-company').click();
+ await page.locator('#home-next [data-event-company]').click();await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('Comptes en cache'));check((await page.locator('#company-heading').innerText()).includes('USD'),'états en cache conservés lors d’une coupure réseau');await page.locator('#close-company').click();
  await tab('calendar');await page.locator('[data-cal-delete]').click();check((await saved()).manualEvents.length===0,'suppression de la date après confirmation');
  for(const size of [{width:320,height:680},{width:402,height:874},{width:874,height:402},{width:1024,height:900}]){
    await page.setViewportSize(size);

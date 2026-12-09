@@ -69,6 +69,7 @@ jobs:
         run: |
           BROWSER_ENGINE=chromium node tests/v5-screenshots.mjs
           BROWSER_ENGINE=webkit node tests/v5-screenshots.mjs
+          node tests/visual-report.mjs
       - name: Conserver la comparaison avant et après
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
