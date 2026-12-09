@@ -1,4 +1,4 @@
-/* Navigation and local display preferences. No portfolio data is stored in history entries. */
+/* Navigation and local display preferences. History stores view and selection identifiers on this device. */
 const pages = ['home', 'screener', 'favorites', 'calendar', 'transactions', 'settings'];
 const scrollPositions = new Map();
 let activePage = 'home', positionId = null, viewRevision = 0;
@@ -43,7 +43,8 @@ $('asset-form').onsubmit=e=>{
   const raw=form.elements.price.value.trim(),price=Number(raw),symbol=form.elements.symbol.value.trim().toUpperCase();
   if(raw&&(!MP.finite(price)||price<=0)){$('asset-error').textContent='Le cours doit être positif.';return;}
   const manual=raw?{price,updatedAt:null,stamp:'Manuel '+new Date().toLocaleDateString('fr-FR')}:{};
-  const asset={...old,symbol,currency,...manual};
+  const changed=symbol!==old.symbol||currency!==(old.currency||'EUR');
+  const asset={...old,...(changed?{updatedAt:null,stamp:'Ancien cours en euros, à vérifier'}:{}),symbol,currency,...manual};
   try{
     const next={...s,chartPriceSweep:null,assets:{...s.assets,[positionId]:asset}};
     save(next);refreshController?.abort();s=next;render();$('position-dialog').close();notifyUser('Position mise à jour.');

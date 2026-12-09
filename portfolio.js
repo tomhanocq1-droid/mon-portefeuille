@@ -163,7 +163,8 @@ $('chart-period').onclick = event => {
   drawChart();
 };
 function save(next=s){if(storageLocked)throw Error('Sauvegarde protégée : exporte les données originales avant de poursuivre.');try{localStorage.setItem('mp-v1',JSON.stringify(next));return true}catch{const message='Stockage plein ou inaccessible. Exporte une sauvegarde avant de fermer cette page.';$('storage-alert').textContent=message;$('storage-alert').classList.remove('hidden');throw Error(message)}}function calc(trades=s.trades){return MP.calculate(trades)}
-function identify(t){const codes={'US68389X1054':'ORCL','US75734B1008':'RDDT','US78392B2060':'SKHY','US55087P1049':'LYFT','US5949181045':'MSFT','US00724F1012':'ADBE','US3377381088':'FISV','US0378331005':'AAPL','US0231351067':'AMZN','US67066G1040':'NVDA','US88160R1014':'TSLA','US30303M1027':'META'};let sym=codes[t.id];if(sym){let m=s.assets[t.id]??={};if(!m.symbol){m.symbol=sym;m.currency='USD'}}}function autoIdentify(){for(const t of s.trades)identify(t)};function render(){
+function identify(t){const codes={'US68389X1054':'ORCL','US75734B1008':'RDDT','US78392B2060':'SKHY','US55087P1049':'LYFT','US5949181045':'MSFT','US00724F1012':'ADBE','US3377381088':'FISV','US0378331005':'AAPL','US0231351067':'AMZN','US67066G1040':'NVDA','US88160R1014':'TSLA','US30303M1027':'META'};let sym=codes[t.id];if(sym){let m=s.assets[t.id]??={};if(!m.symbol){m.symbol=sym;m.currency='USD'}}}function autoIdentify(){for(const t of s.trades)identify(t)};let previousTrades=null,previousSnapshots=null;
+function render(){
   autoIdentify();
   let c;
   try { c=calc(); } catch(error) { $('status').textContent=error.message; return; }
@@ -196,8 +197,8 @@ function identify(t){const codes={'US68389X1054':'ORCL','US75734B1008':'RDDT','U
   const color=i=>'var(--allocation-'+(1+i%5)+')';
   $('allocation').innerHTML=weights.length?'<div class="allocation-band" aria-hidden="true">'+weights.map(({w},i)=>`<i style="width:${w}%;background:${color(i)}"></i>`).join('')+'</div>'+weights.map(({p,w},i)=>`<div class="alloc-line"><span><i class="swatch" style="background:${color(i)}"></i>${esc(p.name||p.id)}</span><b>${pct(w)}</b></div>`).join('')+(!complete?'<small>Répartition des seules positions valorisées.</small>':''):'<small>La répartition apparaîtra avec les premières cotations.</small>';
   const names={buy:'Achat',sell:'Vente',div:'Dividende',deposit:'Versement',withdraw:'Retrait'};
-  $('history').innerHTML=[...s.trades].reverse().map(t=>`<div class="line"><div><strong>${esc(t.name||names[t.type])}</strong><small>${esc(t.date)} · ${esc(names[t.type])} ${t.qty||''}</small></div><div class="right">${euro(t.amount)}<br><button class="danger" data-delete="${esc(t.uid)}">Supprimer</button></div></div>`).join('')||'<small>Aucune opération.</small>';
-  drawChart();
+  if(previousTrades!==s.trades){previousTrades=s.trades;$('history').innerHTML=[...s.trades].reverse().map(t=>`<div class="line"><div><strong>${esc(t.name||names[t.type])}</strong><small>${esc(t.date)} · ${esc(names[t.type])} ${t.qty||''}</small></div><div class="right">${euro(t.amount)}<br><button class="danger" data-delete="${esc(t.uid)}">Supprimer</button></div></div>`).join('')||'<small>Aucune opération.</small>';}
+  if(previousSnapshots!==s.snapshots){previousSnapshots=s.snapshots;drawChart();}
   document.dispatchEvent(new Event('mp-portfolio'));
 }
 function commit(ts,assets=s.assets){

@@ -11,7 +11,7 @@
   function normalizeQuote(data, symbol, now = Date.now()) {
     const price = Number(data.close), at = Number(data.timestamp) * 1000;
     if (data.symbol !== symbol || !(price > 0) || !Number.isFinite(price) || !Number.isFinite(at) || at <= 0 || !/^[A-Z]{3}$/.test(data.currency || '') || !['NASDAQ', 'XNAS'].includes(data.exchange) && data.mic_code !== 'XNAS') throw Error('Cotation non comparable au titre Nasdaq demandé.');
-    return { symbol, price, at, fetchedAt: now, currency: data.currency, change: data.percent_change != null && Number.isFinite(Number(data.percent_change)) ? Number(data.percent_change) / 100 : null, source: 'Twelve Data', exchange: data.exchange, timezone: data.exchange_timezone || null };
+    return { symbol, price, at, fetchedAt: now, currency: data.currency, change: (typeof data.percent_change === 'number' || typeof data.percent_change === 'string' && data.percent_change.trim() !== '') && Number.isFinite(Number(data.percent_change)) ? Number(data.percent_change) / 100 : null, source: 'Twelve Data', exchange: data.exchange, timezone: data.exchange_timezone || null };
   }
   function normalizeHistory(data, symbol, adjustment) {
     if (data.meta?.symbol !== symbol || !/^[A-Z]{3}$/.test(data.meta?.currency || '') || !['NASDAQ','XNAS'].includes(data.meta.exchange) && data.meta.mic_code !== 'XNAS' || !Array.isArray(data.values)) throw Error('Historique non comparable au titre demandé.');

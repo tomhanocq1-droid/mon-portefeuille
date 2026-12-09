@@ -50,6 +50,31 @@ jobs:
         run: |
           node tests/screenshots.mjs
           BROWSER_ENGINE=webkit node tests/screenshots.mjs
+      - name: Préparer la version de référence pour la revue visuelle
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5022132a48957c44b67b1a480510c84548deae62
+          path: .baseline-v5
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.js
+            /*.css
+            /index.html
+            /icon.svg
+            /manifest.json
+      - name: Comparer les écrans iPhone avant et après
+        env:
+          MP_BEFORE_ROOT: .baseline-v5
+        run: |
+          BROWSER_ENGINE=chromium node tests/v5-screenshots.mjs
+          BROWSER_ENGINE=webkit node tests/v5-screenshots.mjs
+      - name: Conserver la comparaison avant et après
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: comparaison-iphone-v5
+          path: test-results/comparaison
+          retention-days: 30
       - name: Conserver les captures pour revue
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

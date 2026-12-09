@@ -25,7 +25,7 @@ try{
  const context=await browser.newContext({viewport:{width:402,height:874}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(raw=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',raw)},saved);
  await page.goto(origin);await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- await page.evaluate(async()=>{const cache=await caches.open('portefeuille-v4-valuation');await cache.put('./company.js',new Response('throw Error("Obsolete cached company module")',{headers:{'Content-Type':'text/javascript'}}))});
+ await page.evaluate(async()=>{const cache=await caches.open('portefeuille-v4-valuation');await cache.put('./data/sec/index.json',Response.json({version:2,companies:[],marker:'migration-test'}));await cache.put('./company.js',new Response('throw Error("Obsolete cached company module")',{headers:{'Content-Type':'text/javascript'}}))});
  deployment='fixed';
  await page.goto(origin+'?update=1');
  check(await page.evaluate(()=>!!window.MPCompany),'nouveau HTML avec ancien worker : aucun ancien module mélangé');
@@ -38,6 +38,7 @@ try{
  await page.goto(origin);
  check((await page.locator('.device-tag').textContent())==='v5.0.0','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
+ check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='migration-test'}),'catalogue SEC mis en cache préservé pendant la mise à jour');
  const keys=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v5-0-0');return(await c.keys()).map(r=>r.url)});
  check(keys.some(k=>k.endsWith('company.js?v=5.0.0'))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.

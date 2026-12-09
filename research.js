@@ -99,7 +99,7 @@ function toggleWatch(symbol) {
   try { const next = { ...s, watch: s.watch.includes(symbol) ? s.watch.filter(x => x !== symbol) : [...s.watch, symbol] }; save(next); s = next; drawResearch(); drawCalendar(); document.dispatchEvent(new Event("mp-watch")); } catch (e) { alert(safeError(e)); }
 }
 async function showCompany(symbol) {
-  try { if(!window.MPCompany)throw Error('La fiche n’a pas pu être chargée. Ferme puis rouvre l’application pour terminer sa mise à jour.');if(!secData)await loadSEC(); if(!companyIndex.has(symbol)){notifyUser(secData?'Cette société ne figure pas dans le catalogue Nasdaq.':'Catalogue indisponible. Réessaie après actualisation.');return;} await window.MPCompany.open(symbol); }
+  try { if(!window.MPCompany)throw Error('La fiche n’a pas pu être chargée. Ferme puis rouvre l’application pour terminer sa mise à jour.');const startedOn=viewRevision;if(!secData)await loadSEC();if(startedOn!==viewRevision)return; if(!companyIndex.has(symbol)){notifyUser(secData?'Cette société ne figure pas dans le catalogue Nasdaq.':'Catalogue indisponible. Réessaie après actualisation.');return;} await window.MPCompany.open(symbol); }
   catch(error) { $('company-dialog').close();$('research-status').textContent='Fiche indisponible. '+safeError(error); }
 }
 $('screen-sort').onchange=()=>{screenLimit=50;drawResearch()};
@@ -109,6 +109,6 @@ $('research-refresh').onclick = loadSEC;
 $('screen-filters').onclick = e => { const b = e.target.closest('[data-score]'); if (!b) return; screenFilter = b.dataset.score; screenLimit = 50; $('screen-filters').querySelectorAll('button').forEach(x => { x.classList.toggle('selected', x === b); x.setAttribute('aria-pressed', x === b); }); drawResearch(); };
 $('screen-results').onclick = e => { const star=e.target.closest('[data-watch]'); if(star){toggleWatch(star.dataset.watch);return;} const card=e.target.closest('.stock-card'); if(card)showCompany(card.querySelector('[data-company]').dataset.company); };
 $('company-dialog').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-document.addEventListener('mp-tab', e => { if (e.detail === 'screener' && !secData) loadSEC(); });
+document.addEventListener('mp-tab', e => { if(e.detail==='screener'){if(secData)drawResearch();else loadSEC();} });
 $('diagnose').onclick = async () => { $('diag-result').textContent = 'Vérification en cours…'; await loadSEC(); $('diag-result').textContent = (secData ? 'SEC : catalogue disponible.' : 'SEC : collecte non disponible.') + '\n' + (s.fhKey ? 'Finnhub : clé présente sur cet appareil. Utilise Actualiser dans le calendrier pour tester.' : 'Finnhub : aucune clé enregistrée.'); };
 drawResearch();

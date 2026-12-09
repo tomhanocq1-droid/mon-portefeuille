@@ -24,6 +24,7 @@ try{
  const tab=name=>page.locator('nav [data-tab="'+name+'"]').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
  check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Favoris|Calendrier','quatre destinations principales');
+ check(await page.locator('nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des quatre onglets lisibles');
  check(await page.locator('#value').innerText()==='110,00 €','valeur hors liquidités');
  await page.locator('[data-edit="AAA"]').click();await page.locator('#asset-form [name="price"]').fill('60');await page.locator('#asset-form button').click();
  check((await saved()).assets.AAA.price===60,'cours manuel enregistré');check((await saved()).snapshots.length===1,'saisie manuelle sans instantané inventé');

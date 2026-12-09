@@ -24,8 +24,9 @@ function eventCompany(symbol) {
 function drawCalendar() {
   const range = calendarRange(), today = MP.localISO(), events = mergedEvents();
   $('cal-month').textContent = calView.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const counts=new Map();for(const event of events)counts.set(event.date,(counts.get(event.date)||0)+1);
   $('cal-grid').innerHTML = MP.monthCells(calView.getFullYear(), calView.getMonth()).map(cell => {
-    const count = events.filter(r => r.date === cell.date).length;
+    const count=counts.get(cell.date)||0;
     return `<button data-day="${cell.date}" class="${cell.inMonth ? '' : 'outside'} ${cell.date === today ? 'today' : ''} ${cell.date === calSelected ? 'selected' : ''} ${count ? 'has-events' : ''}" aria-pressed="${cell.date === calSelected}" ${cell.date === today ? 'aria-current="date"' : ''} aria-label="${esc(new Date(cell.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}, ${count} publication${count === 1 ? '' : 's'}"><span>${cell.day}</span><i class="day-dot ${count ? '' : 'empty'}" aria-hidden="true"></i></button>`;
   }).join('');
   const next = events.find(r => r.date >= today);
