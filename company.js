@@ -45,6 +45,7 @@
     facts[symbol]={profile:detail.profile||null,sector:detail.profile?.sector||null,updatedAt:detail.updatedAt,version:detail.version,splitAfterPeriod:detail.splitAfterPeriod,currency:detail.currency, periodEnd:detail.periodEnd, shareBasisRisk:detail.shareBasisRisk, splitDetected:detail.splitDetected, annual:(detail.annual||[]).map(r=>r ? Object.fromEntries(Object.entries(r).filter(([k])=>k!=='inputs')):null), at:Date.now()};
     facts=Object.fromEntries(Object.entries(facts).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,200));
     try{localStorage.setItem('mp-fundamentals-v4',JSON.stringify(facts))}catch{/* only this disposable cache is affected */}
+    document.dispatchEvent(new Event('mp-analysis'));
   }
   function cachedFacts(row) {
     const saved=facts[row.symbol];
@@ -64,7 +65,7 @@
     const symbol=current.row.symbol, record=MPV.scenarioRecord(state.companies[symbol],current.scenario,candidate,current.savedScenarios,draft);
     write({...state,companies:{...state.companies,[symbol]:record}});
     current.dirty[current.scenario]=draft;
-    if(!draft)current.savedScenarios[current.scenario]=structuredClone(candidate);
+    if(!draft){current.savedScenarios[current.scenario]=structuredClone(candidate);document.dispatchEvent(new Event('mp-analysis'));}
   }
   function draftMessage() { return storageIssue || (current.dirty[current.scenario]?'Brouillon conservé sur cet appareil · ce scénario n’est pas confirmé.':state.companies[current.row.symbol]?.scenarios?.[current.scenario]?.reviewedAt?'Scénario enregistré · les trois scénarios se sauvegardent séparément.':'Hypothèses proposées · à vérifier puis enregistrer pour ce scénario.'); }
   function metrics() { return MPV.metrics(current.detail,current.quote,current.rawHistory||[]); }
@@ -202,7 +203,7 @@ function valuationCriterion(){
   }
   async function refreshQuote(force = false) {
     const active=current;let cacheHit=false;$('company-refresh').disabled=true;$('company-load-state').textContent='Chargement du cours · les appels sont espacés pour respecter les quotas…';
-    try{const q=await MPMarket.quote(active.row.symbol,{force,signal:active.controller.signal,onStatus:message=>{if(message.startsWith('Cache local'))cacheHit=true;if(current===active)$('company-load-state').textContent=message}});if(current!==active)return;active.quote=q;$('company-load-state').textContent=(MPV.quoteUsable(q,q.currency)?(cacheHit?'Cache local · reçu le '+date(q.fetchedAt):'Cours actualisé auprès de Twelve Data'):'Cours ancien : valorisation non évaluable')+' · '+new Date(q.at).toLocaleString('fr-FR')+' · '+q.currency;header();if(active.tab!=='valuation')renderPanel();else{renderValuationResults();renderRatios()}drawResearch()}
+    try{const q=await MPMarket.quote(active.row.symbol,{force,signal:active.controller.signal,onStatus:message=>{if(message.startsWith('Cache local'))cacheHit=true;if(current===active)$('company-load-state').textContent=message}});if(current!==active)return;active.quote=q;document.dispatchEvent(new Event('mp-analysis'));$('company-load-state').textContent=(MPV.quoteUsable(q,q.currency)?(cacheHit?'Cache local · reçu le '+date(q.fetchedAt):'Cours actualisé auprès de Twelve Data'):'Cours ancien : valorisation non évaluable')+' · '+new Date(q.at).toLocaleString('fr-FR')+' · '+q.currency;header();if(active.tab!=='valuation')renderPanel();else{renderValuationResults();renderRatios()}drawResearch()}
     catch(e){if(current===active)$('company-load-state').textContent=safeError(e)}finally{if(current===active)$('company-refresh').disabled=false}
   }
   async function open(symbol) {
