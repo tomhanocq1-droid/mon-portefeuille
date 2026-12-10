@@ -1,8 +1,8 @@
-# Mon Portefeuille · V4
+# Mon Portefeuille · V5.0
 
-La V4 ajoute une fiche entreprise à cinq onglets, les comptes SEC jusqu’à dix ans, un DCF interactif FCFF/FCFE avec trois scénarios et sensibilité, ainsi qu’un critère de valorisation indépendant et des filtres sur 7. Le calcul à la demande respecte les quotas gratuits. Voir [les conventions de valorisation](docs/VALORISATION.md).
+L’accueil affiche la valeur des titres en euros et les relevés enregistrés sur l’appareil. Explorer regroupe le catalogue Nasdaq et les fiches à cinq onglets. Les favoris et le calendrier disposent chacun de leur espace. L’apparence claire, sombre ou automatique se règle depuis l’accueil.
 
-# Mon Portefeuille
+[Parcourir les écrans avant et après](docs/APERCUS-V5.md) · [Navigation et système de design](docs/INTERFACE-V5.md) · [Conventions de valorisation](docs/VALORISATION.md)
 
 PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO connecté, aucune donnée privée transmise au dépôt. L’application fonctionne sans dépendance JavaScript distante.
 
@@ -24,7 +24,7 @@ La SEC exige un User-Agent identifié. Le workflow utilise le secret optionnel `
 
 Sur le domaine de production, la PWA charge ces JSON publics depuis la branche `main` via GitHub Raw : les mises à jour restent visibles même lorsque les commits automatiques ne déclenchent pas de build Pages. En local, elle lit `data/sec/`. Les données restent disponibles hors ligne après chargement via le service worker ; leur date est toujours visible.
 
-Le dépôt doit rester **public** pour ce mode zéro abonnement : les workflows ne s’exécutent pas sur un dépôt privé. Les runners GitHub standards sont gratuits sur un dépôt public selon la [documentation GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Aucun runner payant ni service tiers payant n’est utilisé. Les captures de test sont conservées trois jours.
+Le dépôt doit rester **public** pour ce mode zéro abonnement : les workflows ne s’exécutent pas sur un dépôt privé. Les runners GitHub standards sont gratuits sur un dépôt public selon la [documentation GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Aucun runner payant ni service tiers payant n’est utilisé. Les captures de diagnostic sont conservées 14 jours, les comparaisons avant/après 30 jours. Une sélection durable est intégrée à la documentation.
 
 La collecte planifiée ne commence sur la branche principale qu’après fusion. GitHub peut retarder une tâche planifiée ou désactiver les tâches d’un dépôt public inactif ; le catalogue affiche sa date et signale un retard. Le workflow peut aussi être lancé manuellement depuis Actions.
 
@@ -41,7 +41,7 @@ BROWSER_ENGINE=webkit npm run test:browser
 npm run preview
 ```
 
-Les exemples synthétiques sont limités aux tests ; les captures de revue utilisent le catalogue public réel. Ne pas placer d’export DEGIRO, de sauvegarde personnelle ou de clé dans le dépôt.
+Les exemples synthétiques sont limités aux tests. Les captures comparatives portent la mention « DÉMONSTRATION » et utilisent le catalogue SEC public. Ne pas placer d’export DEGIRO, de sauvegarde personnelle ou de clé dans le dépôt.
 
 ## Documentation
 

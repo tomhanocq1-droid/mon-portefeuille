@@ -10,7 +10,7 @@
     panel.append(text,button);
   }
   // An unavailable module must leave a readable recovery action, never inert navigation alone.
-  document.addEventListener('DOMContentLoaded',()=>{if(!window.MPCompany||typeof window.refresh!=='function')notice('Le chargement est incomplet. Recharge l’application ; tes données locales sont conservées.')});
+  document.addEventListener('DOMContentLoaded',()=>{if(!window.MPCompany||typeof window.refresh!=='function'||typeof window.visitPage!=='function')notice('Le chargement est incomplet. Recharge l’application ; tes données locales sont conservées.')});
   if('serviceWorker' in navigator && location.protocol==='https:') {
     const controlled=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled)notice('Une mise à jour est prête. Enregistre tes saisies avant de recharger.')});

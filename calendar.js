@@ -8,30 +8,36 @@ function calendarRange() {
   const cells = MP.monthCells(calView.getFullYear(), calView.getMonth());
   return { from: cells[0].date, to: cells.at(-1).date, key: calView.getFullYear() + '-' + String(calView.getMonth() + 1).padStart(2, '0') };
 }
-function mergedEvents() {
+function mergedEvents(scope=calScope) {
   const map = new Map();
   Object.values(calendarCache).sort((a,b) => a.at-b.at).forEach(entry => entry.events.forEach(r => map.set(r.symbol + ':' + r.date, r)));
   for (const r of s.manualEvents) map.set(r.symbol + ':' + r.date, { ...r, status: ['confirmed', 'estimated'].includes(r.status) ? r.status : 'unknown', source: 'Saisie personnelle' });
-  const symbols = calScope === 'portfolio' ? new Set(portfolioSymbols()) : calScope === 'favorites' ? new Set(s.watch.map(x => x.toUpperCase())) : watchSymbols();
-  return [...map.values()].filter(r => calScope === 'all' || symbols.has(r.symbol.toUpperCase())).sort((a,b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol));
+  const symbols = scope === 'portfolio' ? new Set(portfolioSymbols()) : scope === 'favorites' ? new Set(s.watch.map(x => x.toUpperCase())) : watchSymbols();
+  return [...map.values()].filter(r => scope === 'all' || symbols.has(r.symbol.toUpperCase())).sort((a,b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol));
 }
 function eventTime(r) { return r.hour === 'bmo' ? 'Avant ouverture · marché US' : r.hour === 'amc' ? 'Après clôture · marché US' : r.hour === 'dmh' ? 'Pendant la séance US' : 'Horaire non communiqué'; }
 function eventStatus(r) { return r.status === 'confirmed' ? 'Confirmée par votre source' : r.status === 'estimated' ? 'Date estimée' : 'Confirmation non fournie'; }
+function eventCompany(symbol) {
+  if(secData&&!companyIndex.has(symbol))return '<strong>'+esc(symbol)+'</strong>';
+  return '<button class="event-open" data-event-company="'+esc(symbol)+'">'+esc(symbol)+icon('next')+'</button>';
+}
 function drawCalendar() {
   const range = calendarRange(), today = MP.localISO(), events = mergedEvents();
   $('cal-month').textContent = calView.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const counts=new Map();for(const event of events)counts.set(event.date,(counts.get(event.date)||0)+1);
   $('cal-grid').innerHTML = MP.monthCells(calView.getFullYear(), calView.getMonth()).map(cell => {
-    const count = events.filter(r => r.date === cell.date).length;
+    const count=counts.get(cell.date)||0;
     return `<button data-day="${cell.date}" class="${cell.inMonth ? '' : 'outside'} ${cell.date === today ? 'today' : ''} ${cell.date === calSelected ? 'selected' : ''} ${count ? 'has-events' : ''}" aria-pressed="${cell.date === calSelected}" ${cell.date === today ? 'aria-current="date"' : ''} aria-label="${esc(new Date(cell.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}, ${count} publication${count === 1 ? '' : 's'}"><span>${cell.day}</span><i class="day-dot ${count ? '' : 'empty'}" aria-hidden="true"></i></button>`;
   }).join('');
   const next = events.find(r => r.date >= today);
-  $('next-event').innerHTML = next ? `<div class="next-top"><div><div class="eyebrow">PROCHAINE PUBLICATION CONNUE</div><h3>${esc(next.symbol)}</h3><small>${new Date(next.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · ${esc(eventTime(next))}</small></div><div class="countdown">${MP.dayDistance(next.date) === 0 ? 'Aujourd’hui' : 'J − ' + MP.dayDistance(next.date)}</div></div><p>${esc(eventStatus(next))}</p>` : '<div class="eyebrow">PROCHAINE PUBLICATION</div><h3>Aucune date connue</h3><small>Les prochaines publications apparaîtront ici.</small>';
+  $('next-event').innerHTML = next ? `<div class="next-top"><div><div class="eyebrow">PROCHAINE PUBLICATION CONNUE</div><h3>${eventCompany(next.symbol)}</h3><small>${new Date(next.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · ${esc(eventTime(next))}</small></div><div class="countdown">${MP.dayDistance(next.date) === 0 ? 'Aujourd’hui' : 'J − ' + MP.dayDistance(next.date)}</div></div><p>${esc(eventStatus(next))}</p>` : '<div class="eyebrow">PROCHAINE PUBLICATION</div><h3>Aucune date connue</h3><small>Les prochaines publications apparaîtront ici.</small>';
   const month = range.key, rows = events.filter(r => calSelected ? r.date === calSelected : r.date.startsWith(month));
   $('cal-selected-title').textContent = calSelected ? new Date(calSelected + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Publications du mois';
   $('cal-clear').classList.toggle('hidden', !calSelected);
-  $('cal-results').innerHTML = rows.map(r => `<article class="event-card"><div class="event-date"><strong>${+r.date.slice(8)}</strong>${new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'short' })}</div><div class="event-info"><strong>${esc(r.symbol)}</strong><small>${esc(eventTime(r))}</small><span class="event-status ${r.status}">${esc(eventStatus(r))}</span>${r.note ? '<small>' + esc(r.note) + '</small>' : ''}</div><small>${esc(r.source)}</small></article>`).join('') || '<div class="empty-state"><strong>Rien à signaler' + (calSelected ? ' ce jour' : ' pour ce filtre') + '</strong><p>' + (calScope !== 'all' && !watchSymbols().size ? 'Ajoute des favoris dans le screener ou des positions dans ton portefeuille.' : 'Une absence de date ne signifie pas une absence de résultats. Essaie le filtre Marché ou actualise.') + '</p></div>';
-  $('cal-manual').innerHTML = s.manualEvents.slice().sort((a,b) => a.date.localeCompare(b.date)).map(r => `<div class="line"><div><strong>${esc(r.symbol)}</strong><small>${esc(r.date)} · ${esc(r.note || 'Date personnelle')}</small></div><button class="text-button" data-cal-delete="${esc(r.id)}" aria-label="Retirer la date de ${esc(r.symbol)}">Retirer</button></div>`).join('');
+  $('cal-results').innerHTML = rows.map(r => `<article class="event-card"><div class="event-date"><strong>${+r.date.slice(8)}</strong>${new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'short' })}</div><div class="event-info">${eventCompany(r.symbol)}<small>${esc(eventTime(r))}</small><span class="event-status ${r.status}">${esc(eventStatus(r))}</span>${r.note ? '<small>' + esc(r.note) + '</small>' : ''}</div><small>${esc(r.source)}</small></article>`).join('') || '<div class="empty-state"><strong>Rien à signaler' + (calSelected ? ' ce jour' : ' pour ce filtre') + '</strong><p>' + (calScope !== 'all' && !watchSymbols().size ? 'Ajoute des favoris dans le screener ou des positions dans ton portefeuille.' : 'Une absence de date ne signifie pas une absence de résultats. Essaie le filtre Marché ou actualise.') + '</p></div>';
+  $('cal-manual').innerHTML = s.manualEvents.slice().sort((a,b) => a.date.localeCompare(b.date)).map(r => `<div class="line"><div><strong>${esc(r.symbol)}</strong><small>${esc(r.date)} · ${esc(r.note || 'Date personnelle')}</small></div><div class="actions"><button class="text-button" data-cal-edit="${esc(r.id)}">Modifier</button><button class="text-button" data-cal-delete="${esc(r.id)}" aria-label="Retirer la date de ${esc(r.symbol)}">Retirer</button></div></div>`).join('');
   const cached = calendarCache[range.key];
+  document.dispatchEvent(new Event('mp-calendar'));
   if (!calendarInFlight.has(range.key)) $('calendar-status').textContent = cached ? 'Finnhub · actualisé le ' + new Date(cached.at).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + (Date.now() - cached.at > CAL_TTL ? ' · Données à actualiser.' : ' · Actualisation toutes les 6 h.') : !s.fhKey ? 'Connecte Finnhub dans Réglages pour afficher les dates. Les dates personnelles restent disponibles.' : 'Ce mois n’a pas encore été chargé.';
 }
 async function refreshCalendar(force = false) {
@@ -53,7 +59,7 @@ async function refreshCalendar(force = false) {
     try { localStorage.setItem('mp-calendar-v2', JSON.stringify(calendarCache)); } catch { /* public cache may be discarded, private storage untouched */ }
   } catch (e) { error = 'Actualisation impossible. ' + (cached ? 'Les dernières dates restent affichées. ' : '') + safeError(e); }
   finally {
-    calendarInFlight.delete(range.key); $('cal-refresh').disabled = calendarInFlight.size > 0; drawCalendar();
+    calendarInFlight.delete(range.key); $('cal-refresh').disabled = calendarInFlight.has(calendarRange().key); drawCalendar();
     if (error && range.key === calendarRange().key) $('calendar-status').textContent = error;
   }
 }
@@ -68,13 +74,35 @@ $('cal-clear').onclick = () => { calSelected = null; drawCalendar(); };
 $('cal-grid').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { calSelected = b.dataset.day; drawCalendar(); } };
 $('cal-refresh').onclick = () => refreshCalendar(true);
 $('cal-filters').onclick = e => { const b = e.target.closest('[data-scope]'); if (!b) return; calScope = b.dataset.scope; $('cal-filters').querySelectorAll('button').forEach(x => { x.classList.toggle('selected', x === b); x.setAttribute('aria-pressed', x === b); }); drawCalendar(); };
-$('cal-form').onsubmit = e => {
-  e.preventDefault(); const data = Object.fromEntries(new FormData(e.target)); data.symbol = data.symbol.trim().toUpperCase();
-  if (!/^[A-Z0-9.^:/-]{1,30}$/.test(data.symbol) || !MP.validDate(data.date)) return alert('Vérifie le symbole et la date.');
-  if (data.status === 'confirmed' && !data.note.trim()) return alert('Indique la source qui confirme cette date.');
-  try { const next = { ...s, manualEvents: [...s.manualEvents, { ...data, id: crypto.randomUUID() }] }; save(next); s = next; drawCalendar(); e.target.reset(); } catch (error) { alert(safeError(error)); }
+
+let editingEvent=null;
+function resetEvent(){
+  editingEvent=null;$('cal-form').reset();$('cal-save').textContent='Ajouter la date';$('cal-cancel').classList.add('hidden');
+}
+$('cal-cancel').onclick=resetEvent;
+$('cal-form').onsubmit=e=>{
+  e.preventDefault();const data=Object.fromEntries(new FormData(e.target));data.symbol=data.symbol.trim().toUpperCase();
+  if(!/^[A-Z0-9.^:/-]{1,30}$/.test(data.symbol)||!MP.validDate(data.date)){notifyUser('Vérifie le symbole et la date.');return;}
+  if(data.status==='confirmed'&&!data.note.trim()){notifyUser('Indique la source qui confirme cette date.');return;}
+  try{
+    if(editingEvent&&!s.manualEvents.some(v=>v.id===editingEvent)){resetEvent();notifyUser('Cette date a déjà été supprimée.');return;}
+    const event={...data,id:editingEvent||crypto.randomUUID()};
+    const manualEvents=editingEvent?s.manualEvents.map(v=>v.id===editingEvent?event:v):[...s.manualEvents,event];
+    const next={...s,manualEvents};save(next);s=next;resetEvent();drawCalendar();notifyUser('Date personnelle enregistrée.');
+  }catch(error){notifyUser(safeError(error));}
 };
-$('cal-manual').onclick = e => { const id = e.target.closest('[data-cal-delete]')?.dataset.calDelete; if (id) { try { const next = { ...s, manualEvents: s.manualEvents.filter(x => x.id !== id) }; save(next); s = next; drawCalendar(); } catch(error) { alert(safeError(error)); } } };
+$('cal-manual').onclick=e=>{
+  const edit=e.target.closest('[data-cal-edit]')?.dataset.calEdit,del=e.target.closest('[data-cal-delete]')?.dataset.calDelete;
+  if(edit){
+    const row=s.manualEvents.find(r=>r.id===edit);if(!row)return;
+    editingEvent=edit;
+    for(const k of ['symbol','date','status','hour','note'])$('cal-form').elements[k].value=row[k]||'';
+    $('cal-save').textContent='Enregistrer la date';$('cal-cancel').classList.remove('hidden');$('cal-form').elements.symbol.focus();
+  }
+  if(del&&confirm('Supprimer cette date personnelle ?')){
+    try{const next={...s,manualEvents:s.manualEvents.filter(x=>x.id!==del)};save(next);s=next;if(del===editingEvent)resetEvent();drawCalendar();notifyUser('Date supprimée.');}catch(error){notifyUser(safeError(error));}
+  }
+};
 document.addEventListener('mp-tab', e => { if (e.detail === 'calendar') { drawCalendar(); refreshCalendar(); } });
 document.addEventListener('mp-keys', () => { calendarCache = {}; calLastAttempt.clear(); try { localStorage.removeItem('mp-calendar-v2'); } catch {} drawCalendar(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCalendar(); });

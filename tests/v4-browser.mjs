@@ -45,7 +45,7 @@ try{
  await page.locator('#dcf-form [name="terminal"]').fill('10');
  check((await page.locator('#dcf-projections').textContent()).includes('inférieure'),'g terminal >= actualisation refusé');
  check((await page.locator('#company-heading').textContent()).includes('—/7'),'hypothèse invalide retire le score global');
- await page.locator('#dcf-sensitivity').scrollIntoViewIfNeeded();await page.locator('#company-back').click();check(!await page.locator('#company-dialog').isVisible(),'retour au screener accessible après défilement');await page.locator('[data-score="7"]').click();
+ await page.locator('#sensitivity-fold > summary').click();await page.locator('#dcf-sensitivity').scrollIntoViewIfNeeded();await page.locator('#company-back').click();check(!await page.locator('#company-dialog').isVisible(),'retour au screener accessible après défilement');await page.locator('[data-score="7"]').click();
  check(await page.locator('.stock-card').count()===1,'filtre utilise uniquement le scénario enregistré valide');
  await page.reload();await page.locator('[data-tab="screener"]').click();await page.locator('[data-company="TEST"]').click();await page.locator('[data-company-tab="valuation"]').click();
  check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='10','brouillon non enregistré conservé après rechargement');await page.locator('#dcf-revert').click();check(await page.locator('#dcf-form [name="terminal"]').inputValue()==='0','retour aux hypothèses enregistrées');
@@ -56,7 +56,7 @@ try{
  await page.locator('[data-company-tab="overview"]').click();await page.locator('#load-chart').click();await page.clock.fastForward(10000);await page.locator('#price-chart svg').waitFor();check(await page.locator('#price-periods button').count()>0,'périodes affichées seulement après réception de l’historique');
  const before=calls.length;await page.locator('#load-chart').click();await page.waitForTimeout(100);check(calls.length===before,'historique mis en cache sans second appel');
  await page.locator('[data-company-tab="earnings"]').click();check((await page.locator('#panel-earnings').textContent()).includes('Date non disponible'),'aucune date de résultats inventée');
- await page.locator('#close-company').click();await page.locator('[data-tab="settings"]').click();await page.locator('#valuation-threshold').fill('25');await page.locator('#valuation-settings button').click();
+ await page.locator('#close-company').click();await page.locator('[data-tab="home"]').click();await page.locator('[data-tab="settings"]').click();await page.locator('#valuation-threshold').fill('25');await page.locator('#valuation-settings button').click();
  await page.locator('[data-tab="screener"]').click();await page.locator('[data-score="7"]').click();check(await page.locator('.stock-card').count()===0,'seuil personnel change le filtre 7/7');await page.locator('[data-score="global6"]').click();check(await page.locator('.stock-card').count()===1,'filtre 6/7 et plus conservant la qualité');
  check(errors.length===0,'aucune erreur JS : '+errors.join('; '));check(!calls.some(c=>/income_statement|statistics|profile|financialmodelingprep/.test(c.path)),'aucun endpoint fondamental payant');
  await context.close();console.log(`${passed} contrôles V4 réussis.`);
