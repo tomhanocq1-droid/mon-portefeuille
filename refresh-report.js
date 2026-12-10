@@ -90,7 +90,7 @@
     const count=received.length, total=rows.length;
     const latest=s.snapshots.at(-1), previous=s.snapshots.at(-2);
     const complete=total>0 && count===total && run?.phase==='complete' && Boolean(latest);
-    const unchanged=complete && previous && euro(previous.value)===euro(latest.value);
+    const unchangedSincePoint=complete && previous && euro(previous.value)===euro(latest.value);
     const noKey=!s.key && total>0;
     const advice=instructions(run,now,noKey);
     const summary=storageLocked?'Données locales protégées':!total?'Aucune position ouverte':
@@ -99,7 +99,7 @@
     if (storageLocked) note='Consulte le message de récupération en haut de l’accueil.';
     else if (!total) note='Aucun cours à actualiser.';
     else if (run?.phase==='running') note=[run.step,run.live].filter(Boolean).join(' · ')||'Préparation des cotations…';
-    else if (complete) note=unchanged?'Point enregistré · valeur inchangée au centime près.':'Nouveau point enregistré dans la courbe.';
+    else if (complete) note=unchangedSincePoint?'Point enregistré · même valeur que le relevé précédent.':'Nouveau point enregistré dans la courbe.';
     else if (advice) note=advice;
     else if (missing.length===1 && missing[0].code!=='waiting') note=missing[0].name+' · '+missing[0].reason;
     else if (!missing.length) note='Actualise les cours pour enregistrer le prochain point.';
@@ -111,17 +111,27 @@
     $('refresh-fill').style.width=(total?100*count/total:0)+'%';
     if (panel.open) {
       setText('refresh-dialog-count',summary);
-      const known=held.filter(p=>MP.finite(s.assets[p.id]?.price)).length;
-      const amount=!total?'':complete?'Tous les titres sont valorisés avec les cours reçus en euros.'
-        :!known?'Le montant attend un premier cours en euros.'
-        :known<total?'Le montant est partiel. Il couvre '+known+' position'+(known>1?'s':'')+' sur '+total+'.'
-        :'Le montant utilise le dernier cours connu de chaque position et évolue dès qu’un nouveau cours en euros est enregistré.';
+      const {known,value}=pricedPositions(held,s.assets);
+      const comparable=known.length>0 && known.length===run?.initial?.count;
+      const partial=known.length<total;
+      let amount='';
+      if (total && !known.length) amount='Le montant attend un premier cours en euros.';
+      else if (total && run?.savedPrices>0 && comparable) {
+        const label=partial?'Le montant partiel':'Le montant affiché';
+        amount=euro(run.initial.value)===euro(value)?label+' reste à '+euro(value)+', comme au début de cette actualisation.'
+          :label+' est passé de '+euro(run.initial.value)+' à '+euro(value)+' pendant cette actualisation.';
+      } else if (total && run?.phase==='partial' && !run.savedPrices) {
+        amount='Le montant affiché utilise les cours déjà connus. Aucun nouveau cours en euros n’a été enregistré pendant cet essai.';
+      } else if (total) {
+        amount=complete?'Tous les titres sont valorisés avec les cours reçus en euros.':'Le montant utilise le dernier cours connu de chaque position.';
+      }
+      if (known.length && partial) amount+=' Il couvre '+known.length+' position'+(known.length>1?'s':'')+' sur '+total+'.';
       setText('refresh-amount',amount);
-      setText('refresh-observation',!total?'':complete?(unchanged?'Un nouveau point a été enregistré. La valeur des titres est identique au relevé précédent, au centime près.':'Un nouveau point a été enregistré avec les cours reçus.')
+      setText('refresh-observation',!total?'':complete?(unchangedSincePoint?'Un nouveau point a été enregistré. La valeur des titres est identique au relevé précédent, au centime près.':'Un nouveau point a été enregistré avec les cours reçus.')
         :'Le prochain point de la courbe attend un cours pour chaque titre et, si nécessaire, son taux de change en euros.');
       setText('refresh-last',latest?'Dernier relevé de la courbe · '+seenDate(latest.t)+' · '+euro(latest.value):'Aucun relevé dans la courbe pour le moment.');
-      const batchHint=missing.some(row=>row.code==='batch')?'Ce lot a utilisé le budget disponible. Reprends l’actualisation pour les titres restants.':'';
-      const hint=advice||batchHint;
+      const batchHint=missing.some(row=>row.code==='batch')?'Les titres restants passent dans le prochain lot pour respecter le quota gratuit.':'';
+      const hint=advice||(run?.phase==='running'?'':batchHint);
       setText('refresh-instruction',hint);
       $('refresh-instruction').hidden=!hint;
       setText('refresh-settings',run?.stop==='storage'?'Ouvrir les sauvegardes':'Ouvrir les réglages de cotation');

@@ -173,13 +173,16 @@ $('chart-period').onclick = event => {
 };
 function save(next=s){if(storageLocked)throw Error('Sauvegarde protégée : exporte les données originales avant de poursuivre.');try{localStorage.setItem('mp-v1',JSON.stringify(next));return true}catch{const message='Stockage plein ou inaccessible. Exporte une sauvegarde avant de fermer cette page.';$('storage-alert').textContent=message;$('storage-alert').classList.remove('hidden');throw Error(message)}}function calc(trades=s.trades){return MP.calculate(trades)}
 function identify(t){const codes={'US68389X1054':'ORCL','US75734B1008':'RDDT','US78392B2060':'SKHY','US55087P1049':'LYFT','US5949181045':'MSFT','US00724F1012':'ADBE','US3377381088':'FISV','US0378331005':'AAPL','US0231351067':'AMZN','US67066G1040':'NVDA','US88160R1014':'TSLA','US30303M1027':'META'};let sym=codes[t.id];if(sym){let m=s.assets[t.id]??={};if(!m.symbol){m.symbol=sym;m.currency='USD'}}}function autoIdentify(){for(const t of s.trades)identify(t)};let previousTrades=null,previousSnapshots=null;
+function pricedPositions(positions, assets) {
+  const known=positions.filter(p=>MP.finite(assets[p.id]?.price));
+  return {known, value:known.reduce((sum,p)=>sum+p.q*assets[p.id].price,0)};
+}
 function render(){
   autoIdentify();
   let c;
   try { c=calc(); } catch(error) { $('status').textContent=error.message; return; }
   const positions=Object.values(c.p).filter(a=>a.q>1e-8);
-  const known=positions.filter(p=>MP.finite(s.assets[p.id]?.price));
-  const value=known.reduce((sum,p)=>sum+p.q*s.assets[p.id].price,0);
+  const {known,value}=pricedPositions(positions,s.assets);
   const cost=positions.reduce((sum,p)=>sum+p.cost,0);
   const complete=known.length===positions.length;
   const latent=complete?value-cost:null, total=complete?latent+c.real+c.div:null;
@@ -271,6 +274,9 @@ async function refresh() {
 
   busy=true;
   run.phase='running';
+  const initial=pricedPositions(positions,s.assets);
+  run.initial={count:initial.known.length,value:initial.value};
+  run.savedPrices=0;
   refreshController=new AbortController();
   const signal=refreshController.signal, expected=s.trades, requestKey=s.key;
   const prices=new Map(), deferred=[];
@@ -334,6 +340,7 @@ async function refresh() {
         const complete=positions.every(row=>hasSweepReceipt(sweep,row.id,next.assets[row.id],at));
         if (complete) next=stateWithSnapshot({...next,chartPriceSweep:null},calculation,positions,at);
         persist(next,sweep);
+        run.savedPrices++;
         run.current=null;
         if (complete) run.phase='complete';
         render();

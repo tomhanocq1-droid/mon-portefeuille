@@ -89,7 +89,7 @@ try {
   const completed=await saved(page);
   check(calls.join(',')==='T1,T2,T3,T4,T5,T6,T7,T8,T9','la reprise demande uniquement le neuvième titre');
   check(completed.snapshots.length===2 && completed.snapshots.at(-1).value===90 && completed.snapshots.at(-1).t>completed.snapshots[0].t,'deux relevés distincts et datés au même montant de 90 EUR');
-  check((await page.locator('#refresh-observation').innerText()).includes('identique au relevé précédent') && (await page.locator('#refresh-dialog-count').innerText()).startsWith('9 cours'),'montant identique et nouveau point simultanément expliqués');
+  check((await page.locator('#refresh-amount').innerText()).includes('comme au début de cette actualisation') && (await page.locator('#refresh-observation').innerText()).includes('identique au relevé précédent') && (await page.locator('#refresh-dialog-count').innerText()).startsWith('9 cours'),'montant identique et nouveau point simultanément expliqués');
   check(JSON.stringify(completed.trades)===JSON.stringify(many.trades) && completed.key===many.key && completed.fhKey===many.fhKey && completed.watch[0]==='DEMO','transactions, clés et favoris conservés');
   await ctx.close();
 

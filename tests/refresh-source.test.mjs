@@ -5,10 +5,10 @@ import vm from 'node:vm';
 import market from '../market.js';
 
 const source=readFileSync(new URL('../network.js',import.meta.url),'utf8');
-async function load(fetcher) {
+async function load(fetcher,quoteSource=true) {
   const sandbox=vm.createContext({AbortController,setTimeout,clearTimeout,fetch:fetcher});
   vm.runInContext(source,sandbox);
-  return sandbox.fetchJSON('https://source.example/price');
+  return sandbox.fetchJSON('https://source.example/price',{quoteSource});
 }
 const cases=[
   [400,400,'The **symbol** or **figi** parameter is missing or invalid','symbol'],
@@ -30,6 +30,9 @@ for (const [status,code,message,expected] of cases) {
 test('coupure réseau et réponse illisible ont des diagnostics distincts',async()=>{
   await assert.rejects(load(()=>Promise.reject(TypeError('offline'))),e=>e.reason==='network');
   await assert.rejects(load(()=>new Response('not json')),/illisible/);
+});
+test('les autres sources conservent leur diagnostic HTTP',async()=>{
+  await assert.rejects(load(()=>new Response('',{status:503}),false),/HTTP 503/);
 });
 test('le budget quotidien indique une reprise à minuit UTC même en fin de mois',()=>{
   const now=Date.parse('2026-12-31T23:59:50Z');
