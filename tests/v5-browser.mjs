@@ -23,7 +23,7 @@ try{
  await page.goto(url);
  const tab=name=>page.locator('nav [data-tab="'+name+'"]').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
- check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Favoris|Calendrier','quatre destinations principales');
+ check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Convictions|Calendrier','quatre destinations principales');
  check(await page.locator('nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des quatre onglets lisibles');
  check(await page.locator('#value').innerText()==='110,00 €','valeur hors liquidités');
  await page.locator('[data-edit="AAA"]').click();await page.locator('#asset-form [name="price"]').fill('60');await page.locator('#asset-form button').click();
@@ -37,7 +37,7 @@ try{
  await page.locator('#open-filters').click();await page.locator('#filters-form [name="growth"]').fill('15');await page.locator('#filters-form').getByRole('button',{name:'Appliquer'}).click();check(await page.locator('.stock-card').count()===1,'filtre financier et valeurs manquantes exclues');
  await page.locator('#open-filters').click();await page.locator('#screen-sort').selectOption('yield');await page.locator('#clear-advanced').click();await page.locator('#filters-dialog [data-dismiss]').click();
  check(await page.locator('.stock-card').count()===1,'fermer les filtres conserve la sélection appliquée');
- await tab('favorites');await page.locator('[data-fav-company="AAA"]').click();await page.locator('#company-heading').waitFor();
+ await tab('favorites');await page.locator('[data-conviction-view=watch]').click();await page.locator('[data-fav-company="AAA"]').click();await page.locator('#company-heading').waitFor();
  await page.waitForFunction(()=>document.getElementById('company-load-state').textContent.includes('Comptes annuels'));await page.locator('[data-company-tab="financials"]').click();
  const chart=page.locator('#financial-chart svg');await chart.scrollIntoViewIfNeeded();const box=await chart.boundingBox();const touch={pointerType:'touch',pointerId:8,isPrimary:true,clientY:box.y+box.height/2};
  await chart.dispatchEvent('pointerdown',{...touch,buttons:1,clientX:box.x+2});check(await chart.getAttribute('aria-valuenow')==='0','lecture du premier exercice au toucher');await chart.dispatchEvent('pointermove',{...touch,buttons:0,clientX:box.x+box.width-2});check(await chart.getAttribute('aria-valuenow')==='1','glissement tactile des états financiers sans bouton enfoncé');await chart.dispatchEvent('pointercancel',touch);

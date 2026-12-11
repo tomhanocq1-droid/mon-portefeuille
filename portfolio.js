@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id), euro=n=>Number.isFinite(n)?n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'—', esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), sign=n=>n>=0?'pos':'neg';let s;let storageLocked=false;let originalStorage=null;
 try { originalStorage=localStorage.getItem('mp-v1');s=originalStorage?MP.validateState(JSON.parse(originalStorage)):{trades:[],assets:{},key:''}; }
 catch { storageLocked=true;s={trades:[],assets:{},key:''}; }
+if(window.MPPrivate?.recoveryError)storageLocked=true;
 if(!storageLocked&&originalStorage){try{if(!localStorage.getItem('mp-v1-before-sec-v1'))localStorage.setItem('mp-v1-before-sec-v1',originalStorage)}catch{storageLocked=true}}
 let chartMode='value',chartRange=0;function cleanSnapshots(a){return (Array.isArray(a)?a:[]).filter(p=>p&&Number.isFinite(p.t)&&p.t>0&&Number.isFinite(p.value)&&p.value>=0&&Number.isFinite(p.gain)).sort((a,b)=>a.t-b.t)}s.snapshots=cleanSnapshots(s.snapshots);
 // A snapshot is an observation at receipt time, in EUR and excluding cash balances.
@@ -384,8 +385,31 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)refreshCont
 
 
 function downloadJSON(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('backup').onclick=()=>{const {key,fmpKey,fhKey,...data}=s;downloadJSON(data,'mon-portefeuille.json')};
-$('restore').onchange=async e=>{try{if(!e.target.files.length)return;if(storageLocked)throw Error('Les données originales sont protégées. Exporte-les avant toute restauration.');const d=MP.validateState(JSON.parse(await e.target.files[0].text()));if(confirm('Remplacer les opérations actuelles par cette sauvegarde ? Les clés API actuelles seront conservées.')){const next={...s,...d,key:s.key,fmpKey:s.fmpKey,fhKey:s.fhKey,chartPriceSweep:null,snapshots:cleanSnapshots(d.snapshots),research:d.research||{},watch:d.watch||[],manualEvents:d.manualEvents||[]};save(next);refreshController?.abort();refreshRun=null;s=next;render();drawResearch();drawCalendar()}}catch(e){alert(safeError(e))}finally{e.target.value=''}};
+$('backup').onclick=()=>{
+  try {
+    const {key,fmpKey,fhKey,...portfolio}=s;
+    downloadJSON({...portfolio,convictionBackup:MPPrivate.extra()},'mon-portefeuille.json');
+  } catch { notifyUser('Sauvegarde complète impossible. Vérifie le stockage des convictions et des hypothèses.'); }
+};
+$('restore').onchange=async e=>{
+  try {
+    if(!e.target.files.length)return;
+    if(storageLocked)throw Error('Les données originales sont protégées. Exporte-les avant toute restauration.');
+    const {convictionBackup,...raw}=JSON.parse(await e.target.files[0].text());
+    const d=MP.validateState(raw);
+    if(convictionBackup!==undefined)MPPrivate.validateExtra(convictionBackup);
+    const message=convictionBackup?'Restaurer le portefeuille, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':'Restaurer ce portefeuille ? Les clés, convictions et hypothèses DCF actuelles seront conservées.';
+    if(!confirm(message))return;
+    await MPPrivate.locked(()=>{
+      const next={...s,...d,key:s.key,fmpKey:s.fmpKey,fhKey:s.fhKey,chartPriceSweep:null,snapshots:cleanSnapshots(d.snapshots),research:d.research||{},watch:d.watch||[],manualEvents:d.manualEvents||[]};
+      if(convictionBackup===undefined)save(next);else MPPrivate.restore(next,convictionBackup);
+      refreshController?.abort();refreshRun=null;s=next;
+      if(convictionBackup!==undefined) { MPCompany.reloadPersonal();document.dispatchEvent(new Event('mp-private-restored')); }
+      render();drawResearch();drawCalendar();
+    });
+    notifyUser('Sauvegarde restaurée.');
+  } catch(error){alert(safeError(error));}finally{e.target.value='';}
+};
 $('reset').onclick=()=>{if(storageLocked)return alert('Les données originales restent protégées.');if(confirm('Supprimer les opérations, favoris et dates de cet appareil ? Une copie de secours locale sera conservée.')){try{localStorage.setItem('mp-v1-before-reset',JSON.stringify(s));const next={...s,chartPriceSweep:null,trades:[],assets:{},snapshots:[],research:{},watch:[],manualEvents:[]};save(next);refreshController?.abort();refreshRun=null;s=next;render();drawResearch();drawCalendar()}catch(e){alert(safeError(e))}}};
 render();
 if(storageLocked){$('storage-alert').classList.remove('hidden');$('storage-alert').innerHTML='Les données locales sont protégées : lecture ou sauvegarde impossible. Les écritures sont suspendues. <button id="recover-original" class="secondary">Exporter les données originales</button>';$('recover-original').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([originalStorage||''],{type:'application/json'}));a.download='mon-portefeuille-recuperation-privee.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};}

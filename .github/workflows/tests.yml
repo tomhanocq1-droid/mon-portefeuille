@@ -33,6 +33,7 @@ jobs:
           node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/v5-browser.mjs
+          node tests/convictions-browser.mjs
       - name: Parcours mobile WebKit
         if: always()
         env:
@@ -47,6 +48,7 @@ jobs:
           node tests/v41-browser.mjs
           node tests/pwa-update-browser.mjs
           node tests/v5-browser.mjs
+          node tests/convictions-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
         run: |

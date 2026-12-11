@@ -1,5 +1,5 @@
-const CACHE = 'portefeuille-v5-0-1';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js'].map(path => /\.(js|css)$/.test(path) ? path+'?v=5.0.1' : path);
+const CACHE = 'portefeuille-v6-0-0';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js','./convictions.js','./conviction-store.js','./reverse-view.js','./conviction-view.js'].map(path => /\.(js|css)$/.test(path) ? path+'?v=6.0.0' : path);
 const SEC_CACHE = 'mp-public-sec';
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {cache: 'reload'})))).then(() => self.skipWaiting())));
 function isPublicSec(url, base) {
