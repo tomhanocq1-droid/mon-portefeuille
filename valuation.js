@@ -28,6 +28,33 @@
     if (![terminalValue, terminalPresent, presentFlows, equity, perShare].every(finite)) return { valid: false, errors: ['Hypothèses trop élevées pour un calcul fiable.'], perShare: null };
     return { valid: true, errors: [], flows, terminalValue, terminalPresent, presentFlows, discountedValue, enterprise: a.method === 'fcff' ? discountedValue : null, equity, perShare, terminalWeight: divide(terminalPresent, discountedValue) };
   }
+  // The admissible growth interval is shared with dcf(). Only the price residual certifies a root.
+  function reverseDCF(assumptions, reference) {
+    const fail=reason=>({valid:false, growth:null, reason});
+    if (!finite(reference?.price) || reference.price<=0) return fail('Renseigne un cours de référence strictement positif.');
+    if (!/^[A-Z]{3}$/.test(reference.currency||'') || assumptions?.currency!==reference.currency) return fail('Le cours et les flux doivent être exprimés dans la même devise.');
+    const model=growth=>dcf({...assumptions,growth});
+    const base=model(0);
+    if (!base.valid) return fail(base.errors.join(' '));
+    let low=-1+Number.EPSILON, high=1;
+    const target=reference.price, tolerance=target*1e-8;
+    const left=model(low), right=model(high);
+    if (!left.valid || !right.valid) return fail('Les montants dépassent la précision numérique du modèle.');
+    if (target<left.perShare || target>right.perShare) return fail('Aucune solution dans la plage de croissance du modèle (−100 % exclu à +100 %).');
+    function found(growth,result,iterations) {
+      return {valid:true, growth, price:result.perShare, residual:result.perShare-target, iterations, tolerance, reason:''};
+    }
+    if (left.perShare===target) return found(low,left,0);
+    if (right.perShare===target) return found(high,right,0);
+    for(let i=1;i<=128;i++) {
+      const mid=low+(high-low)/2, result=model(mid);
+      if (!result.valid) return fail('Le calcul intermédiaire dépasse la précision disponible.');
+      if (Math.abs(result.perShare-target)<=tolerance) return found(mid,result,i);
+      if (mid===low || mid===high) break;
+      if (result.perShare<target) low=mid; else high=mid;
+    }
+    return fail('La précision demandée sur le cours n’a pas été atteinte.');
+  }
   function comparison(intrinsic, price) {
     return { upside: intrinsic > 0 ? divide(intrinsic - price, price) : null, safety: price > 0 ? divide(intrinsic - price, intrinsic) : null };
   }
@@ -86,6 +113,6 @@
       currency: detail?.currency || 'USD', sourcePeriod: a?.end || null, fcfBasis:finite(a?.fcf)?'corporels':finite(a?.fcfExpanded)?'corporels et incorporels':null, confirmed: false, reviewedAt: null, source: 'SEC + hypothèses proposées'
     }]));
   }
-  const api = { finite, divide, dcf, comparison, quoteUsable, assessment, sensitivity, scenarioRecord, metrics, defaults };
+  const api = { finite, divide, dcf, reverseDCF, comparison, quoteUsable, assessment, sensitivity, scenarioRecord, metrics, defaults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MPV = api;
 })(globalThis);

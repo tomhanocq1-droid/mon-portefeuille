@@ -164,3 +164,32 @@
 @media(max-width:440px){#company-dialog{padding-top:max(8px,env(safe-area-inset-top))}.company-kpis .analysis-kpi small{font-size:11px}.company-kpis .analysis-kpi strong{font-size:17px}.company-tabs button{padding-inline:10px}.company-sticky .company-tabs{scrollbar-width:thin}}
 
 @media (min-width:360px) and (max-width:550px){.company-sticky .company-tabs{padding-inline:3px;align-items:stretch}.company-tabs button{flex:1 1 auto;padding:7px 3px;min-width:44px;font-size:12px;line-height:1.2;white-space:normal}.company-back{flex-basis:44px}}
+
+/* Convictions and the reverse DCF share the V5 light/dark palette. */
+.conviction-switch,.thesis-steps{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:14px;margin:12px 0}
+.conviction-switch button,.thesis-steps button{flex:1;background:transparent;color:var(--muted);font-size:14px;padding:8px 4px;min-width:0}
+.conviction-switch [aria-pressed=true],.thesis-steps [aria-current=step]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.thesis-card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;margin:9px 0;padding:16px;overflow-wrap:anywhere}
+.thesis-card strong,.thesis-card span,.thesis-card small{display:block}
+.thesis-card strong{font-size:18px}.thesis-card span{font-size:14px;font-weight:450;margin:5px 0}
+.thesis-cta{margin:8px 0;width:100%}
+.thesis-sheet{width:min(600px,100%);overflow-y:auto}
+.thesis-top{position:sticky;top:calc(-1 * var(--s5));padding-block:7px;z-index:2;background:var(--card)}
+.thesis-sheet textarea{width:100%;font:inherit;font-size:16px;min-height:72px;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);resize:vertical}
+.thesis-sheet .actions{position:static}.thesis-sheet details{margin:8px 0}.thesis-sheet h3{margin:14px 0 6px}
+.thesis-sheet .thesis-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.thesis-rule,.thesis-observation{background:var(--soft);border-radius:13px;padding:12px;margin:8px 0;overflow-wrap:anywhere;min-width:0}
+.thesis-rule label{margin:6px 0}.thesis-rule fieldset{margin:0;padding:0;border:0}
+.thesis-sheet select,.thesis-sheet input{max-width:100%}.thesis-sheet .wide{margin:6px 0}
+.thesis-badge{display:inline-block;background:var(--soft);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:650;color:var(--muted)}
+.thesis-badge.met{background:var(--positive-bg);color:var(--green)}.thesis-badge.unmet,.thesis-badge.triggered{background:var(--warning-bg);color:var(--warn)}
+.thesis-rule-summary{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.thesis-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
+.thesis-compare b{display:block}.thesis-sheet ul{padding-left:18px}.thesis-sheet li{overflow-wrap:anywhere}
+.reverse-number{display:block;font-size:clamp(24px,8vw,40px);letter-spacing:-.04em;margin:8px 0}
+.reverse-chart{margin:12px 0}.reverse-chart button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;width:100%;padding:8px;text-align:left;background:transparent;color:var(--muted);font-size:13px}
+.reverse-chart [aria-pressed=true]{color:var(--blue-text);background:var(--wash)}
+.reverse-track{grid-column:1/-1;position:relative;display:block;height:8px;background:var(--line);border-radius:4px}
+.reverse-track::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid var(--muted)}
+.reverse-track i{height:100%;position:absolute;background:var(--blue);border-radius:4px}
+#reverse-attach{margin-top:12px}#reverse-legend{min-height:32px}

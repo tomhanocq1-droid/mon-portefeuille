@@ -5,6 +5,8 @@ import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 const root=resolve(import.meta.dirname,'..');
 const html=await readFile(resolve(root,'index.html'),'utf8');
+const {version}=JSON.parse(await readFile(resolve(root,'package.json'),'utf8'));
+const cacheName='portefeuille-v'+version.replaceAll('.','-'), versionTag='>v'+version+'</span>';
 let deployment='legacy';
 // Reproduce the deployed V4 cache-first policy, including its query bypass.
 const legacyWorker=`const CACHE='portefeuille-v4-valuation';
@@ -14,7 +16,7 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');let file=u.pathname.replace(/^\/mon-portefeuille\//,'')||'index.html';if(file.includes('..'))throw Error('path');
  let body=file==='index.html'?html:file==='sw.js'&&deployment==='legacy'?legacyWorker:await readFile(resolve(root,file));
- if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v=5.0.0','').replace(/<script src="boot\.js">\s*<\/script>/,'').replace('v5.0.0','v4.0.0');
+ if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v='+version,'').replace(/<script src="boot\.js">\s*<\/script>/,'').replace('v'+version,'v4.0.0');
  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'})[extname(file)]||'text/plain','Cache-Control':'no-store'});res.end(body);
  }catch{res.writeHead(404);res.end('Not found')}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port+'/mon-portefeuille/';
@@ -32,15 +34,15 @@ try{
  check(errors.length===0,'aucune exception de version pendant la transition');
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  // CacheStorage creates a name at install start. Wait for activation AND populated entries.
- await (async()=>{for(let attempt=0;attempt<400;attempt++){if(await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r.installing||r.waiting||r.active?.state!=='activated'||(await caches.keys()).includes('portefeuille-v4-valuation'))return false;const c=await caches.open('portefeuille-v5-0-0'),response=await c.match(new URL('./',location.href).href);return !!response&&(await response.text()).includes('>v5.0.0</span>')}))return;await page.waitForTimeout(50)}throw Error('Activation du cache incomplète après 20 secondes')})();
- const cachedHTML=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v5-0-0');return(await c.match(new URL('./',location.href).href)).text()});
- check(cachedHTML.includes('>v5.0.0</span>'),'le cache installé contient le nouveau document HTML');
+ await (async()=>{for(let attempt=0;attempt<400;attempt++){if(await page.evaluate(async({cacheName,versionTag})=>{const r=await navigator.serviceWorker.getRegistration();if(r.installing||r.waiting||r.active?.state!=='activated'||(await caches.keys()).includes('portefeuille-v4-valuation'))return false;const c=await caches.open(cacheName),response=await c.match(new URL('./',location.href).href);return !!response&&(await response.text()).includes(versionTag)},{cacheName,versionTag}))return;await page.waitForTimeout(50)}throw Error('Activation du cache incomplète après 20 secondes')})();
+ const cachedHTML=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.match(new URL('./',location.href).href)).text()},cacheName);
+ check(cachedHTML.includes(versionTag),'le cache installé contient le nouveau document HTML');
  await page.goto(origin);
- check((await page.locator('.device-tag').textContent())==='v5.0.0','nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
+ check((await page.locator('.device-tag').textContent())==='v'+version,'nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='migration-test'}),'catalogue SEC mis en cache préservé pendant la mise à jour');
- const keys=await page.evaluate(async()=>{const c=await caches.open('portefeuille-v5-0-0');return(await c.keys()).map(r=>r.url)});
- check(keys.some(k=>k.endsWith('company.js?v=5.0.0'))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
+ check(keys.some(k=>k.endsWith('refresh-report.js?v='+version))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();

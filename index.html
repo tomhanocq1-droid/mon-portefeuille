@@ -9,11 +9,11 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Mon Portefeuille</title>
-<link rel="stylesheet" href="app.css?v=5.0.0">
-<link rel="stylesheet" href="analysis.css?v=5.0.0">
-<script src="appearance.js?v=5.0.0">
+<link rel="stylesheet" href="app.css?v=6.0.0">
+<link rel="stylesheet" href="analysis.css?v=6.0.0">
+<script src="appearance.js?v=6.0.0">
 </script>
-<script src="boot.js?v=5.0.0">
+<script src="boot.js?v=6.0.0">
 </script>
 <body>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -39,6 +39,7 @@
 <path d="m9.3 4 .8-2h3.8l.8 2 2 .9 2.2-.3 1.9 3.2-1.4 1.8.2 2.4 1.2 1.9-1.9 3.3-2.2-.3-2 1-.8 2.1h-3.8l-.8-2-2-1-2.2.3-1.9-3.2 1.4-1.8v-2.5L3.2 8l1.9-3.2 2.2.3z" transform="translate(0 1)"/>
 <circle cx="12" cy="12" r="3"/>
 </symbol>
+<symbol id="i-convictions" viewBox="0 0 24 24"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1v15"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24">
 <path d="M20 5v5h-5M4 19v-5h5m-4-4a7 7 0 0 1 12-4l3 4M4 14l3 4a7 7 0 0 0 12-4"/>
 </symbol>
@@ -122,8 +123,11 @@
 </use>
 </svg>Actualiser les cours</button>
 </div>
-<small id="status" role="status" aria-live="polite">
-</small>
+<button id="refresh-detail" class="refresh-detail" aria-haspopup="dialog" aria-controls="refresh-dialog" hidden>
+  <span class="refresh-heading"><strong id="refresh-count"></strong><span class="refresh-open">Détails <svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></span></span>
+  <span class="refresh-track" aria-hidden="true"><span id="refresh-fill"></span></span>
+  <small id="status" role="status" aria-live="polite"></small>
+</button>
 <section id="chart">
 <div class="section-label">
 <h2>Évolution du portefeuille</h2>
@@ -329,13 +333,13 @@
 </div>
 <label>Restaurer une sauvegarde<input id="restore" type="file" accept=".json">
 </label>
-<small>La sauvegarde JSON exclut les trois clés API. La réinitialisation conserve les clés et une copie de secours locale. Aucune connexion au compte DEGIRO.</small>
+<small>La sauvegarde JSON regroupe portefeuille, convictions, brouillons et hypothèses DCF. Les clés API restent sur cet appareil. La réinitialisation conserve les clés et une copie de secours locale. Aucune connexion au compte DEGIRO.</small>
 </section>
 <section>
 <h2>À propos</h2>
 <div class="line">
 <strong>Mon Portefeuille</strong>
-<span class="device-tag">v5.0.0</span>
+<span class="device-tag">v6.0.0</span>
 </div>
 <p>Données annuelles SEC EDGAR, cours Twelve Data et calendrier Finnhub. Les cotations peuvent être différées.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions de calcul et sources</a>
@@ -402,13 +406,11 @@
 </div>
 
 <div id="favorites" class="hidden">
-<div class="view-heading">
-<h1>Favoris</h1>
-<svg class="icon" aria-hidden="true">
-<use href="#i-star">
-</use>
-</svg>
-</div>
+<div class="view-heading"><h1>Convictions</h1><svg class="icon" aria-hidden="true"><use href="#i-convictions"></use></svg></div>
+<div class="conviction-switch" aria-label="Vue des convictions"><button data-conviction-view="theses" aria-pressed="true">Mes thèses</button><button data-conviction-view="watch" aria-pressed="false">Favoris</button></div>
+<p id="conviction-state" role="status" hidden></p>
+<div id="thesis-list"></div>
+<div id="conviction-favorites" hidden>
 <div class="section-label">
 <strong id="favorites-count">
 </strong>
@@ -421,6 +423,7 @@
 </label>
 </div>
 <div id="favorite-list">
+</div>
 </div>
 </div>
 <div id="calendar" class="hidden">
@@ -537,10 +540,10 @@
 </button>
 <button data-tab="favorites">
 <svg class="icon" aria-hidden="true">
-<use href="#i-star">
+<use href="#i-convictions">
 </use>
 </svg>
-<span>Favoris</span>
+<span>Convictions</span>
 </button>
 <button data-tab="calendar">
 <svg class="icon" aria-hidden="true">
@@ -595,6 +598,20 @@
 </div>
 </form>
 </dialog>
+<dialog id="refresh-dialog" class="sheet" aria-labelledby="refresh-title">
+  <div class="section-label"><h2 id="refresh-title">Suivi des cours</h2>
+    <button class="icon-button" data-dismiss aria-label="Fermer le suivi"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+  </div>
+  <strong id="refresh-dialog-count"></strong>
+  <p id="refresh-amount"></p>
+  <p id="refresh-observation"></p>
+  <small id="refresh-last"></small>
+  <p id="refresh-instruction" class="refresh-instruction" hidden></p>
+  <button id="refresh-settings" class="secondary" hidden>Ouvrir les réglages de cotation</button>
+  <button id="refresh-retry" class="secondary" hidden>Reprendre l’actualisation</button>
+  <div id="refresh-missing"></div>
+  <details id="refresh-received" hidden><summary id="refresh-received-count"></summary><div id="refresh-received-list"></div></details>
+</dialog>
 <dialog id="position-dialog" class="sheet" aria-labelledby="position-title">
 <div class="section-label">
 <h2 id="position-title">Position</h2>
@@ -619,29 +636,37 @@
 <button>Enregistrer</button>
 </form>
 </dialog>
+<dialog id="thesis-dialog" class="sheet thesis-sheet" aria-labelledby="thesis-title">
+<div class="section-label thesis-top"><div><small id="thesis-security"></small><h2 id="thesis-title">Ma thèse</h2></div><button class="icon-button" id="thesis-close" aria-label="Fermer la thèse"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+<div id="thesis-body"></div><p role="status" id="thesis-message"></p></dialog>
 <dialog id="company-dialog" aria-label="Fiche entreprise">
 <div id="company-content">
 </div>
 </dialog>
 <div class="toast" id="notification" role="status" hidden>
 </div>
-<script src="core.js?v=5.0.0">
+<script src="core.js?v=6.0.0">
 </script>
-<script src="valuation.js?v=5.0.0">
+<script src="valuation.js?v=6.0.0">
 </script>
-<script src="market.js?v=5.0.0">
+<script src="convictions.js?v=6.0.0"></script>
+<script src="conviction-store.js?v=6.0.0"></script>
+<script src="market.js?v=6.0.0">
 </script>
-<script src="network.js?v=5.0.0">
+<script src="network.js?v=6.0.0">
 </script>
-<script src="portfolio.js?v=5.0.0">
+<script src="portfolio.js?v=6.0.0">
 </script>
-<script src="research.js?v=5.0.0">
+<script src="research.js?v=6.0.0">
 </script>
-<script src="calendar.js?v=5.0.0">
+<script src="calendar.js?v=6.0.0">
 </script>
-<script src="company.js?v=5.0.0">
+<script src="reverse-view.js?v=6.0.0"></script>
+<script src="company.js?v=6.0.0">
 </script>
-<script src="interface.js?v=5.0.0">
+<script src="interface.js?v=6.0.0">
 </script>
+<script src="refresh-report.js?v=6.0.0"></script>
+<script src="conviction-view.js?v=6.0.0"></script>
 </body>
 </html>
