@@ -6,7 +6,7 @@ import P from '../conviction-store.js';
 const at=Date.parse('2026-12-11T12:00:00Z'), day=86400000;
 const row={name:'Entreprise fictive',symbol:'SYN',exchange:'Nasdaq',cik:123,version:3,currency:'USD',periodEnd:'2025-12-31',updatedAt:'2026-02-01',values:[.12,.13,.16,2,-.01,.22]};
 const sec=C.instrument(row);
-const detail={...row,annual:[{end:'2025-12-31',start:'2025-01-01',fcf:80,shares:102,operatingMargin:.22,margin:.1,roce:.3,outstanding:10},{end:'2024-12-31',start:'2024-01-01',fcf:90,shares:100},{end:'2023-12-31',start:'2023-01-01',fcf:100,shares:100}]};
+const detail={...row,shareBasisRisk:false,splitDetected:false,splitAfterPeriod:false,annual:[{end:'2025-12-31',start:'2025-01-01',fcf:80,shares:102,operatingMargin:.22,margin:.1,roce:.3,outstanding:10},{end:'2024-12-31',start:'2024-01-01',fcf:90,shares:100},{end:'2023-12-31',start:'2023-01-01',fcf:100,shares:100}]};
 const annual=()=>C.financialSnapshot(sec,row,detail,at);
 const a={method:'fcfe',fcf:100,growth:.08,discount:.1,terminal:.02,years:5,netDebt:30,shares:10,currency:'USD',confirmed:true,reviewedAt:at};
 const ref=(price,currency='USD')=>({price,currency,at,source:'Saisie personnelle'});
@@ -105,4 +105,19 @@ test('reprise après interruption entre deux écritures, sans altérer les favor
   const s=storage(),store=P.repository(s),old={'mp-v1':'ancien', [P.KEY]:null,[P.ANALYSIS]:'calculs initiaux'};
   s.setItem(P.JOURNAL,JSON.stringify(old));s.setItem('mp-v1','partiel');s.setItem(P.KEY,'partiel');s.setItem('autre','favoris');
   store.recover();assert.equal(s.getItem('mp-v1'),'ancien');assert.equal(s.getItem(P.KEY),null);assert.equal(s.getItem(P.ANALYSIS),'calculs initiaux');assert.equal(s.getItem('autre'),'favoris');
+});
+test('révision du même exercice et données futures ou d’une autre devise',()=>{
+  const changed={...row,updatedAt:'2026-03-01',values:[.15,.11,null,null,null,null]};
+  assert.equal(C.financialSnapshot(sec,changed,detail,at).values.operatingMargin,null);
+  assert.equal(C.financialSnapshot(sec,row,{...detail,currency:'EUR'},at).values.roce,null);
+  assert.equal(C.financialSnapshot(sec,{...row,updatedAt:'2030-01-01'},detail,at).values.revenueGrowth,null);
+  const old=example().doc;
+  const missing=C.financialSnapshot(sec,{...changed,periodEnd:null,values:[]},null,at+day);
+  const newer=C.updateLatest(old,missing);assert.equal(C.evaluate(rule,newer.theses[0].latest,at+day).state,'missing');
+  assert.equal(old.theses[0].versions[0].financial.values.fcfGrowth,.13);
+});
+test('la version de la stratégie identifie sa marge de sécurité historique',()=>{
+  assert.equal(C.strategy(.2,at).versionId,C.strategy(.2,at+day).versionId);
+  assert.notEqual(C.strategy(.2,at).versionId,C.strategy(.25,at).versionId);
+  assert.equal(C.strategy(.2,at).criteria.length,7);
 });

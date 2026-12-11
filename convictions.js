@@ -48,17 +48,18 @@
     return gap>=1 && gap<=8 && span>=345 && span<=385;
   }
   function financialSnapshot(security,row,detail,at=Date.now()) {
-    const matches=row&&sameSecurity(security,instrument(row))&&security.cik!==null;
+    const observed=Date.parse(row?.updatedAt||row?.attemptedAt);
+    const matches=row&&sameSecurity(security,instrument(row))&&security.cik!==null&&!(observed>at+300000);
     const period=matches&&iso(row.periodEnd)?row.periodEnd:null;
-    const facts=matches&&detail&&detail.symbol===security.symbol&&Number(detail.cik)===security.cik&&detail.periodEnd===period?detail:null;
+    const facts=matches&&detail&&detail.symbol===security.symbol&&Number(detail.cik)===security.cik&&detail.periodEnd===period&&detail.currency===row.currency&&(!row.updatedAt||row.updatedAt===detail.updatedAt)?detail:null;
     const [a,b,c]=facts?.annual||[];
     const annual=a?.end===period?a:null;
     const values=Object.fromEntries(Object.entries(metrics).map(([k,def])=>[k,valueOrNull(typeof def[3]==='number'&&matches?row.values?.[def[3]]:annual?.[def[3]])]));
     if (annual && consecutive(annual,b)) {
-      if (!facts.shareBasisRisk && !facts.splitDetected && !facts.splitAfterPeriod && b.shares>0 && annual.shares>0) values.dilution=valueOrNull(annual.shares/b.shares-1);
+      if (facts.shareBasisRisk===false && facts.splitDetected===false && !facts.splitAfterPeriod && b.shares>0 && annual.shares>0) values.dilution=valueOrNull(annual.shares/b.shares-1);
       if (consecutive(b,c) && [annual.fcf,b.fcf,c.fcf].every(finite)) values.fallingFCF=annual.fcf<b.fcf?(b.fcf<c.fcf?2:1):0;
     }
-    const updated=matches?Date.parse(row.updatedAt||row.attemptedAt):NaN;
+    const updated=matches?observed:NaN;
     return {...stamp(at),security:structuredClone(security),source:'SEC EDGAR',hasDetail:!!annual,periodEnd:period,currency:matches&&currency(row.currency)?row.currency:null,
       sourceAt:Number.isFinite(updated)&&updated<=at+300000?updated:null,methodVersion:matches&&Number.isInteger(row.version)?row.version:null,values};
   }
@@ -90,8 +91,8 @@
     const checked=evaluate({kind:'financial',metric:'fcfGrowth',op:'gt',threshold:0},financial,at);
     return ['met','unmet'].includes(checked.state)?checked.value:null;
   }
-  function strategy(threshold=.2) {
-    return {id:'quality-growth',version:1,name:'Quality Growth',safety:threshold,
+  function strategy(threshold=.2,at=Date.now()) {
+    return {id:'quality-growth',version:1,versionId:'quality-growth-v1-'+String(threshold),createdAt:at,updatedAt:at,name:'Quality Growth',safety:threshold,
       criteria:C.rules.map(([name,threshold,op])=>({name,threshold,op})).concat({name:'Marge de sécurité personnelle confirmée',op:'gte',threshold})};
   }
   function valuationSnapshot(security,scenarios,scenario,ref,threshold,financial,at=Date.now(),market=null) {
@@ -107,7 +108,7 @@
     return plain(a)&&['fcff','fcfe','fcfe-proxy'].includes(a.method)&&currency(a.currency)&&
       ['fcf','growth','discount','terminal','netDebt','shares','years'].every(k=>optionalNumber(a[k]))&&typeof a.confirmed==='boolean'&&optionalNumber(a.reviewedAt);
   }
-  const validFinancial=f=>validStamp(f)&&validSecurity(f.security)&&f.source==='SEC EDGAR'&&(f.periodEnd===null||iso(f.periodEnd))&&
+  const validFinancial=f=>validStamp(f)&&validSecurity(f.security)&&typeof f.hasDetail==='boolean'&&f.source==='SEC EDGAR'&&(f.periodEnd===null||iso(f.periodEnd))&&
     (f.sourceAt===null||date(f.sourceAt))&&(f.currency===null||currency(f.currency))&&(f.methodVersion===null||Number.isInteger(f.methodVersion))&&plain(f.values)&&Object.keys(metrics).every(k=>optionalNumber(f.values[k]));
   const validValuation=v=>v===null||validStamp(v)&&validSecurity(v.security)&&scenarioNames.includes(v.scenario)&&plain(v.scenarios)&&scenarioNames.every(k=>validScenario(v.scenarios[k]))&&
     (v.reference===null||plain(v.reference)&&currency(v.reference.currency)&&finite(v.reference.price)&&v.reference.price>0&&date(v.reference.at)&&['Twelve Data','Saisie personnelle'].includes(v.reference.source))&&
@@ -122,7 +123,7 @@
   function validContent(v,draft=false) {
     return plain(v)&&fields.every(k=>str(v[k]))&&str(v.horizon,200)&&own(statuses,v.status)&&
       (v.confidence===null||Number.isInteger(v.confidence)&&v.confidence>=1&&v.confidence<=5)&&
-      (v.strategy===null||v.strategy.id==='quality-growth'&&v.strategy.version===1&&finite(v.strategy.safety)&&v.strategy.safety>=0&&v.strategy.safety<1&&JSON.stringify(v.strategy.criteria)===JSON.stringify(strategy(v.strategy.safety).criteria))&&
+      (v.strategy===null||v.strategy.id==='quality-growth'&&v.strategy.version===1&&v.strategy.versionId==='quality-growth-v1-'+String(v.strategy.safety)&&date(v.strategy.createdAt)&&v.strategy.updatedAt===v.strategy.createdAt&&finite(v.strategy.safety)&&v.strategy.safety>=0&&v.strategy.safety<1&&JSON.stringify(v.strategy.criteria)===JSON.stringify(strategy(v.strategy.safety).criteria))&&
       (v.target===null||finite(v.target)&&v.target>0)&&(v.safety===null||finite(v.safety)&&v.safety>=0&&v.safety<1)&&currency(v.currency)&&
       Array.isArray(v.rules)&&v.rules.length<=80&&unique(v.rules,r=>r?.id)&&v.rules.every(r=>validRule(r,draft));
   }
@@ -141,15 +142,15 @@
       !validContent(d.content,true)||!validValuation(d.valuation)||d.valuation&&!sameSecurity(d.valuation.security,d.security)) throw Error('Brouillon de conviction invalide.');
     return doc;
   }
-  function blank(currencyCode='USD',threshold=.2) {
-    return {...Object.fromEntries(fields.map(k=>[k,''])),status:'analysis',confidence:null,horizon:'',strategy:strategy(threshold),target:null,safety:threshold,currency:currencyCode,rules:[]};
+  function blank(currencyCode='USD',threshold=.2,at=Date.now()) {
+    return {...Object.fromEntries(fields.map(k=>[k,''])),status:'analysis',confidence:null,horizon:'',strategy:strategy(threshold,at),target:null,safety:threshold,currency:currencyCode,rules:[]};
   }
   function makeRule(at,role='assumption') {
     return {...stamp(at),kind:'financial',role,metric:'revenueGrowth',op:'gt',threshold:null,upper:null,importance:'normal',note:'',baseline:null};
   }
   function newDraft(sec,thesis,valuation,threshold,at=Date.now()) {
     const version=thesis?.versions.at(-1);
-    return {...stamp(at),security:structuredClone(sec),baseVersion:version?.id||null,content:version?structuredClone(version.content):blank(valuation?.scenarios.central.currency||'USD',threshold),
+    return {...stamp(at),security:structuredClone(sec),baseVersion:version?.id||null,content:version?structuredClone(version.content):blank(valuation?.scenarios.central.currency||'USD',threshold,at),
       valuation:structuredClone(version?version.valuation:valuation||null)};
   }
   function saveVersion(doc,draft,financial,at=Date.now()) {
@@ -169,15 +170,21 @@
   }
   function updateLatest(doc,financial) {
     const t=doc.theses.find(t=>sameSecurity(t.security,financial.security));
-    if (!t || !financial.periodEnd || t.latest.periodEnd>financial.periodEnd ||
+    if (!t) return doc;
+    if (!financial.periodEnd) {
+      // Only a newer, explicitly dated source can supersede an observation with unavailable data.
+      if (!financial.sourceAt || financial.sourceAt<=(t.latest.sourceAt||0)) return doc;
+      return {...doc,theses:doc.theses.map(x=>x.id===t.id?{...x,latest:financial}:x)};
+    }
+    if (t.latest.periodEnd>financial.periodEnd ||
         t.latest.periodEnd===financial.periodEnd && financial.sourceAt && t.latest.sourceAt>financial.sourceAt) return doc;
     const prev=t.latest;
-    if (prev.periodEnd===financial.periodEnd && prev.sourceAt===financial.sourceAt && prev.hasDetail && !financial.hasDetail) {
+    if (prev.periodEnd===financial.periodEnd && prev.sourceAt===financial.sourceAt && prev.methodVersion===financial.methodVersion && prev.currency===financial.currency && prev.hasDetail && !financial.hasDetail) {
       const values={...financial.values};
       for (const [k,def] of Object.entries(metrics)) if (typeof def[3]!=='number') values[k]=prev.values[k];
       financial={...financial,hasDetail:true,values};
     }
-    if (prev.periodEnd===financial.periodEnd && prev.sourceAt===financial.sourceAt && prev.methodVersion===financial.methodVersion && JSON.stringify(prev.values)===JSON.stringify(financial.values)) return doc;
+    if (prev.periodEnd===financial.periodEnd && prev.sourceAt===financial.sourceAt && prev.methodVersion===financial.methodVersion && prev.currency===financial.currency && JSON.stringify(prev.values)===JSON.stringify(financial.values)) return doc;
     return {...doc,theses:doc.theses.map(x=>x.id===t.id?{...x,latest:financial}:x)};
   }
   const api={metrics,ops,statuses,notes,fields,scenarioNames,empty,stamp,newId,instrument,sameSecurity,securityKey,financialSnapshot,valuationSnapshot,validScenario,compare,evaluate,tally,comparableGrowth,strategy,blank,makeRule,newDraft,validate,saveVersion,updateLatest};

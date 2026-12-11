@@ -9,6 +9,8 @@
   const financialRule=r=>r.kind==='financial';
   const securityLabel=i=>i.symbol+' · '+i.mic+(i.cik?' · CIK '+i.cik:' · CIK indisponible');
   let doc=C.empty(),issue='',view='theses',editor=null,reading=null,historyIndex=null,pending=Promise.resolve();
+  const retained=new Map();
+  let outstandingWrites=0;
   function load() {
     try {doc=P.read();issue=P.recoveryError||'';} catch {issue='Le stockage des convictions est illisible. Tu peux exporter la copie originale.';}
   }
@@ -36,15 +38,16 @@
   }
   function persistDraft(session) {
     const snap=structuredClone(session.draft);
+    outstandingWrites++;
     return queue(async()=>{
       await change(d=>{
         const stored=d.drafts.find(x=>x.id===snap.id);
         if((stored?.updatedAt||null)!==session.persistedAt)throw Error('Ce brouillon a changé dans un autre onglet. Exporte ta saisie avant de continuer.');
         return {...d,drafts:[...d.drafts.filter(x=>x.id!==snap.id),snap]};
       });
-      session.persistedAt=snap.updatedAt;session.writeError=false;
+      session.persistedAt=snap.updatedAt;session.writeError=false;retained.delete(snap.id);
       if(editor===session)message('Brouillon conservé sur cet appareil.');
-    }).catch(e=>{session.writeError=true;if(editor===session)message(draftError(e));});
+    }).catch(e=>{session.writeError=true;retained.set(snap.id,session);drawList();if(editor===session)message(draftError(e));}).finally(()=>{outstandingWrites--;});
   }
   function updateDraft() {
     if(!editor)return;
@@ -73,6 +76,8 @@
     if(!$('thesis-list'))return;
     $('thesis-list').hidden=view!=='theses';$('conviction-favorites').hidden=view!=='watch';
     for(const b of document.querySelectorAll('[data-conviction-view]'))b.setAttribute('aria-pressed',String(b.dataset.convictionView===view));
+    const company=window.MPCompany?.thesisContext();
+    if(company&&$('company-thesis'))$('company-thesis').textContent=thesisFor(C.instrument(company.row))?'Consulter ma thèse':'Créer ma thèse';
     const status=$('conviction-state');status.hidden=!issue;status.textContent=issue;
     if(issue){const b=document.createElement('button');b.textContent='Exporter la copie originale';b.className='text-button';b.onclick=()=>{const raw=localStorage.getItem(P.KEY);if(raw!==null)downloadJSON({original:raw},'convictions-recuperation.json');};status.append(b);}
     if(view!=='theses')return;
@@ -80,14 +85,15 @@
       const v=t.versions.at(-1),c=v.content;
       return '<button class="thesis-card" data-thesis-id="'+esc(t.id)+'"><small>'+esc(t.security.symbol)+' · '+C.statuses[c.status]+'</small><strong>'+esc(t.security.name)+'</strong>'+(c.summary?'<span>'+esc(c.summary.slice(0,160))+'</span>':'')+'<small>'+esc(c.rules.length?countText(c,t.latest):'Aucune hypothèse renseignée')+'</small></button>';
     }).join('');
-    const drafts=doc.drafts.map(d=>'<button class="thesis-card" data-thesis-draft="'+esc(d.id)+'"><small>Brouillon · '+esc(d.security.symbol)+'</small><strong>Reprendre ma saisie</strong></button>').join('');
+    const visibleDrafts=new Map(doc.drafts.map(d=>[d.id,d]));for(const [id,s] of retained)visibleDrafts.set(id,s.draft);
+    const drafts=[...visibleDrafts.values()].map(d=>'<button class="thesis-card" data-thesis-draft="'+esc(d.id)+'"><small>Brouillon · '+esc(d.security.symbol)+'</small><strong>Reprendre ma saisie</strong></button>').join('');
     $('thesis-list').innerHTML=cards||drafts?cards+drafts+'<button id="thesis-refresh" class="text-button">Actualiser les données SEC</button>':'<div class="empty-state"><h2>Ta première conviction</h2><p>Ouvre une entreprise dans Explorer, puis touche « Créer ma thèse » pour noter pourquoi tu la suis.</p><button class="secondary" data-go="screener">Ouvrir Explorer</button></div>';
   }
   function title(sec,text) {$('thesis-security').textContent=securityLabel(sec);$('thesis-title').textContent=text;}
   function show() {openSheet('thesis-dialog',C.securityKey(editor?.draft.security||reading.security));}
   function start(d) {
     const stored=doc.drafts.find(v=>v.id===d.id);
-    editor={draft:structuredClone(d),persistedAt:stored?.updatedAt||null,step:0,writeError:false};
+    editor=retained.get(d.id)||{draft:structuredClone(d),persistedAt:stored?.updatedAt||null,step:0,writeError:false};
     reading=null;historyIndex=null;title(d.security,'Ma thèse');show();drawEditor();message(stored?'Brouillon repris.':'');
     if(!stored)persistDraft(editor);
   }
@@ -95,13 +101,13 @@
     if(issue){notifyUser(issue);return;}
     const sec=C.instrument(ctx.row),t=thesisFor(sec);
     if(t&&!attach){detail(t);return;}
-    const saved=doc.drafts.find(d=>C.sameSecurity(d.security,sec)),valuation=MPReverseView.capture(ctx);
+    const saved=[...[...retained.values()].map(x=>x.draft),...doc.drafts].find(d=>C.sameSecurity(d.security,sec)),valuation=MPReverseView.capture(ctx);
     const draft=saved?structuredClone(saved):C.newDraft(sec,t,valuation,ctx.threshold);
     start(draft);
     if(attach){editor.draft.valuation=valuation;editor.step=2;updateDraft();drawEditor();}
   }
   function revision(t) {
-    const saved=doc.drafts.find(d=>C.sameSecurity(d.security,t.security));
+    const saved=[...[...retained.values()].map(x=>x.draft),...doc.drafts].find(d=>C.sameSecurity(d.security,t.security));
     start(saved||C.newDraft(t.security,t,null,t.versions.at(-1).content.strategy?.safety??.2));
   }
   function cleanClose() {
@@ -146,7 +152,7 @@
     $('thesis-discard').onclick=async()=>{
       if(!confirm('Abandonner uniquement ce brouillon ? Les révisions enregistrées seront conservées.'))return;
       const session=editor;await pending;
-      try{await change(d=>({...d,drafts:d.drafts.filter(x=>x.id!==session.draft.id)}));dialog.close();}catch(e){message(draftError(e));}
+      try{await change(d=>({...d,drafts:d.drafts.filter(x=>x.id!==session.draft.id)}));retained.delete(session.draft.id);drawList();dialog.close();}catch(e){message(draftError(e));}
     };
   }
   async function saveEditor(event) {
@@ -160,7 +166,7 @@
         if(saved&&saved.updatedAt!==session.persistedAt)throw Error('Le brouillon a changé dans un autre onglet.');
         return C.saveVersion(d,draft,snapshot);
       });
-      if(editor===session){detail(thesisFor(draft.security));message('Version enregistrée sur cet appareil.');}
+      retained.delete(draft.id);if(editor===session){detail(thesisFor(draft.security));message('Version enregistrée sur cet appareil.');}
     } catch(e){if(editor===session){message(draftError(e));$('thesis-save').disabled=false;}}
   }
   $('thesis-body').addEventListener('input',e=>{
@@ -196,10 +202,12 @@
   }
   function changes(v,f) {
     const points=[];
+    const comparable=v.financial.methodVersion===f.methodVersion && v.financial.currency===f.currency;
+    if(!comparable && f.periodEnd)points.push('Le périmètre ou la méthode SEC a changé. Vérifie la comparabilité des deux observations.');
     for(const rule of v.content.rules) {
       const was=C.evaluate(rule,v.financial,v.createdAt),now=C.evaluate(rule,f);
       if(rule.role==='trigger'&&now.state==='met')points.push('Condition atteinte · '+(C.metrics[rule.metric]?.[0]||rule.note)+' '+goal(rule));
-      if(rule.role==='assumption'&&now.state==='unmet')points.push((was.state==='met'?'Hypothèse passée sous surveillance · ':'Seuil personnel non respecté · ')+C.metrics[rule.metric][0]+' '+goal(rule));
+      if(rule.role==='assumption'&&now.state==='unmet')points.push((comparable&&was.state==='met'?'Hypothèse passée sous surveillance · ':'Seuil personnel non respecté · ')+C.metrics[rule.metric][0]+' '+goal(rule));
       if(rule.kind==='manual')points.push('À vérifier personnellement · '+rule.note);
     }
     if(f.periodEnd && v.financial.periodEnd && f.periodEnd!==v.financial.periodEnd) points.unshift('Nouvel exercice disponible · '+f.periodEnd);
@@ -224,7 +232,10 @@
   }
   function drawDetail() {
     if(!reading||!dialog.open)return;
-    const t=thesisFor(reading.security)||reading, v=t.versions.at(-1),c=v.content,f=t.latest,points=changes(v,f);
+    const t=thesisFor(reading.security)||reading, v=t.versions.at(-1),c=v.content,row=companyIndex.get(t.security.symbol);
+    const issuerChanged=row&&!C.sameSecurity(t.security,C.instrument(row));
+    const f=issuerChanged?C.financialSnapshot(t.security,null,null):t.latest,points=changes(v,f);
+    if(issuerChanged)points.unshift('L’identifiant SEC du titre a changé. Vérifie l’émetteur avant de comparer les comptes.');
     const next=mergedEvents('all').find(e=>e.symbol===t.security.symbol&&e.date>=MP.localISO());
     const date=next?next.date+' · '+eventStatus(next):'Date inconnue';
     const n=historyIndex!==null&&t.versions[historyIndex]?historyIndex:t.versions.length-1, historical=t.versions[n];
@@ -255,6 +266,7 @@
     if(syncing){again=true;return;}
     if(issue||!secData||!doc.theses.length)return;
     syncing=true;
+    const beforeId=reading&&thesisFor(reading.security)?.latest.id;
     try {
       const observations=[];
       for(const t of doc.theses) {
@@ -272,7 +284,7 @@
         observations.push(C.financialSnapshot(sec,row,facts));
       }
       if(observations.length)await change(d=>observations.reduce((doc,f)=>C.updateLatest(doc,f),d));
-      if(reading&&dialog.open){const expanded=$('thesis-history')?.open;drawDetail();if(expanded&&$('thesis-history'))$('thesis-history').open=true;}
+      if(reading&&dialog.open&&beforeId!==thesisFor(reading.security)?.latest.id){const expanded=$('thesis-history')?.open;drawDetail();if(expanded&&$('thesis-history'))$('thesis-history').open=true;}
     } catch(e){$('conviction-state').hidden=false;$('conviction-state').textContent=draftError(e);}
     finally{syncing=false;if(again){again=false;queueMicrotask(synchronize);}}
   }
@@ -281,13 +293,16 @@
     if(!b)return;
     if(b.dataset.convictionView){view=b.dataset.convictionView;drawList();if(view==='watch')drawFavorites();}
     if(b.dataset.thesisId)detail(doc.theses.find(t=>t.id===b.dataset.thesisId));
-    if(b.dataset.thesisDraft){const d=doc.drafts.find(d=>d.id===b.dataset.thesisDraft);if(d)start(d);}
+    if(b.dataset.thesisDraft){const d=retained.get(b.dataset.thesisDraft)?.draft||doc.drafts.find(d=>d.id===b.dataset.thesisDraft);if(d)start(d);}
     if(b.id==='thesis-refresh'){factAttempts.clear();loadSEC();}
   });
   document.addEventListener('mp-tab',e=>{if(e.detail==='favorites'){drawList();if(doc.theses.length&&!secData)loadSEC();}});
   for(const name of ['mp-catalog','mp-analysis'])document.addEventListener(name,synchronize);
   document.addEventListener('mp-calendar',()=>{if(reading&&dialog.open)drawDetail();});
   document.addEventListener('mp-private-restored',()=>{editor=null;reading=null;if(dialog.open)dialog.close();load();drawList();synchronize();});
+  window.addEventListener('beforeunload',event=>{
+    if(outstandingWrites||retained.size){event.preventDefault();event.returnValue='';}
+  });
   window.addEventListener('storage',e=>{if(e.key===P.KEY){load();drawList();if(reading&&dialog.open)drawDetail();}});
   window.MPConvictionUI={has:row=>!!thesisFor(C.instrument(row)),fromCompany,reference,setReference,reopen};
   drawList();

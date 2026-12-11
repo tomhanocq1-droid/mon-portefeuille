@@ -34,7 +34,7 @@ try {
   await mkdir('test-results',{recursive:true});
   const ctx=await browser.newContext(device),p=await prepare(ctx);
   await p.goto(origin);
-  checks(await p.locator('[data-tab=favorites]').innerText()==='Convictions','Convictions accessible depuis la navigation');
+  checks(await p.getByRole('navigation').getByRole('button',{name:'Convictions',exact:true}).isVisible(),'Convictions accessible depuis la navigation');
   await company(p);await p.locator('#company-thesis').click();
   await p.locator('[name=summary]').fill('Je veux vérifier la conversion des ventes en trésorerie.');
   await p.locator('[name=horizon]').fill('Cinq ans');

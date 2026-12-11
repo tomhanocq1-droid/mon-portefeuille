@@ -54,7 +54,13 @@
   }
   if(typeof module==='object'&&module.exports){module.exports={repository,analysis,KEY,ANALYSIS,JOURNAL};return;}
   let db, recoveryError='';
-  try { db=repository(localStorage);db.recover(); } catch { recoveryError='La reprise des données privées est bloquée. Exporte les données originales avant toute modification.'; }
+  try {
+    db=repository(localStorage);
+    if(localStorage.getItem(JOURNAL)!==null && navigator.locks?.request) {
+      recoveryError='Reprise de la sauvegarde en cours.';
+      navigator.locks.request('mp-private-v6',()=>db.recover()).then(()=>location.reload()).catch(()=>{});
+    } else db.recover();
+  } catch { recoveryError='La reprise des données privées est bloquée. Exporte les données originales avant toute modification.'; }
   let writeQueue=Promise.resolve();
   function locked(fn) {
     const job=()=>{if(recoveryError||storageLocked)throw Error(recoveryError||'Le stockage local est protégé.');return fn();};
