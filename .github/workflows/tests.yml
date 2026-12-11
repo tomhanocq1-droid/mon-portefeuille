@@ -27,6 +27,7 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/refresh-report-browser.mjs
           node tests/chart-ui-browser.mjs
           node tests/chart-closed-browser.mjs
           node tests/v41-browser.mjs
@@ -40,6 +41,7 @@ jobs:
           node tests/browser.mjs
           node tests/v4-browser.mjs
           node tests/debug-browser.mjs
+          node tests/refresh-report-browser.mjs
           node tests/chart-ui-browser.mjs
           node tests/chart-closed-browser.mjs
           node tests/v41-browser.mjs

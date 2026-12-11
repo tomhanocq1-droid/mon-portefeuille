@@ -9,11 +9,11 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Mon Portefeuille</title>
-<link rel="stylesheet" href="app.css?v=5.0.0">
-<link rel="stylesheet" href="analysis.css?v=5.0.0">
-<script src="appearance.js?v=5.0.0">
+<link rel="stylesheet" href="app.css?v=5.0.1">
+<link rel="stylesheet" href="analysis.css?v=5.0.1">
+<script src="appearance.js?v=5.0.1">
 </script>
-<script src="boot.js?v=5.0.0">
+<script src="boot.js?v=5.0.1">
 </script>
 <body>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -122,8 +122,11 @@
 </use>
 </svg>Actualiser les cours</button>
 </div>
-<small id="status" role="status" aria-live="polite">
-</small>
+<button id="refresh-detail" class="refresh-detail" aria-haspopup="dialog" aria-controls="refresh-dialog" hidden>
+  <span class="refresh-heading"><strong id="refresh-count"></strong><span class="refresh-open">Détails <svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></span></span>
+  <span class="refresh-track" aria-hidden="true"><span id="refresh-fill"></span></span>
+  <small id="status" role="status" aria-live="polite"></small>
+</button>
 <section id="chart">
 <div class="section-label">
 <h2>Évolution du portefeuille</h2>
@@ -335,7 +338,7 @@
 <h2>À propos</h2>
 <div class="line">
 <strong>Mon Portefeuille</strong>
-<span class="device-tag">v5.0.0</span>
+<span class="device-tag">v5.0.1</span>
 </div>
 <p>Données annuelles SEC EDGAR, cours Twelve Data et calendrier Finnhub. Les cotations peuvent être différées.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions de calcul et sources</a>
@@ -595,6 +598,20 @@
 </div>
 </form>
 </dialog>
+<dialog id="refresh-dialog" class="sheet" aria-labelledby="refresh-title">
+  <div class="section-label"><h2 id="refresh-title">Suivi des cours</h2>
+    <button class="icon-button" data-dismiss aria-label="Fermer le suivi"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+  </div>
+  <strong id="refresh-dialog-count"></strong>
+  <p id="refresh-amount"></p>
+  <p id="refresh-observation"></p>
+  <small id="refresh-last"></small>
+  <p id="refresh-instruction" class="refresh-instruction" hidden></p>
+  <button id="refresh-settings" class="secondary" hidden>Ouvrir les réglages de cotation</button>
+  <button id="refresh-retry" class="secondary" hidden>Reprendre l’actualisation</button>
+  <div id="refresh-missing"></div>
+  <details id="refresh-received" hidden><summary id="refresh-received-count"></summary><div id="refresh-received-list"></div></details>
+</dialog>
 <dialog id="position-dialog" class="sheet" aria-labelledby="position-title">
 <div class="section-label">
 <h2 id="position-title">Position</h2>
@@ -625,23 +642,24 @@
 </dialog>
 <div class="toast" id="notification" role="status" hidden>
 </div>
-<script src="core.js?v=5.0.0">
+<script src="core.js?v=5.0.1">
 </script>
-<script src="valuation.js?v=5.0.0">
+<script src="valuation.js?v=5.0.1">
 </script>
-<script src="market.js?v=5.0.0">
+<script src="market.js?v=5.0.1">
 </script>
-<script src="network.js?v=5.0.0">
+<script src="network.js?v=5.0.1">
 </script>
-<script src="portfolio.js?v=5.0.0">
+<script src="portfolio.js?v=5.0.1">
 </script>
-<script src="research.js?v=5.0.0">
+<script src="research.js?v=5.0.1">
 </script>
-<script src="calendar.js?v=5.0.0">
+<script src="calendar.js?v=5.0.1">
 </script>
-<script src="company.js?v=5.0.0">
+<script src="company.js?v=5.0.1">
 </script>
-<script src="interface.js?v=5.0.0">
+<script src="interface.js?v=5.0.1">
 </script>
+<script src="refresh-report.js?v=5.0.1"></script>
 </body>
 </html>
