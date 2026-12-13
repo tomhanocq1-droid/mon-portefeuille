@@ -88,11 +88,11 @@ async function fetchSEC() {
     $('sec-coverage').textContent = progress.analyzed.toLocaleString('fr-FR')+' / '+progress.total.toLocaleString('fr-FR')+' analysés · '+progress.pending+' à traiter · '+progress.unmapped+' sans correspondance SEC';
     const age = data.generatedAt ? Math.floor((Date.now() - Date.parse(data.generatedAt)) / 86400000) : null;
     $('research-status').textContent = data.generatedAt ? 'Données du ' + new Date(data.generatedAt).toLocaleDateString('fr-FR') + (age > 8 ? ' · Mise à jour en retard.' : ' · Classement par score.') : 'Traitement SEC en attente de sa première exécution.';
-    drawResearch();
+    drawResearch();return true;
   } catch (error) {
     $('research-status').textContent = (secData ? 'Dernier catalogue conservé. ' : 'Catalogue indisponible. ') + safeError(error);
     if (!secData) $('sec-coverage').textContent = 'Première collecte SEC en attente';
-    drawResearch();
+    drawResearch();return false;
   } finally { loadingSEC=false; $('research-refresh').disabled=false;if(!secData)drawResearch();document.dispatchEvent(new Event('mp-catalog')); }
 }
 function toggleWatch(symbol) {

@@ -5,7 +5,7 @@
     if (!previous || typeof previous !== 'object' || Array.isArray(previous) || ['last','blockedUntil'].some(k => previous[k] != null && (!Number.isFinite(previous[k]) || previous[k] < 0 || previous[k] > now + 60000))) throw Error('Date du suivi des quotas incohérente. Vérifie l’horloge de cet appareil.');
     const day = new Date(now).toISOString().slice(0, 10);
     const count = previous.day === day && Number.isInteger(previous.count) && previous.count >= 0 ? previous.count : 0;
-    if (count >= 750) throw Object.assign(Error('Budget quotidien de sécurité atteint. Les données en cache restent disponibles ; réessaie demain.'), {quota:true});
+    if (count >= 750) throw Object.assign(Error('Budget quotidien de sécurité atteint. Les données en cache restent disponibles ; réessaie demain.'), {quota:true, reason:'dailyQuota', retryAt: Date.parse(day+'T00:00:00Z') + DAY});
     return { day, count: count + 1, last: now, wait: Math.max(0, 9000 - (now - (previous.last || 0)), (previous.blockedUntil || 0) - now) };
   }
   function normalizeQuote(data, symbol, now = Date.now()) {
@@ -51,7 +51,7 @@
       if (parsed.searchParams.get('apikey') !== s.key) throw Error('Clé modifiée pendant l’attente : relance l’actualisation.');
       let ledger; try { ledger = JSON.parse(localStorage.getItem('mp-td-budget-v4') || '{}'); } catch { throw Error('Suivi des quotas indisponible sur cet appareil.'); }
       const reservation = budget(ledger);
-      if (ledger.blockedUntil > Date.now()) throw Object.assign(Error('Quota temporairement atteint. Réessaie dans une minute ; les derniers cours sont conservés.'), {quota:true});
+      if (ledger.blockedUntil > Date.now()) throw Object.assign(Error('Quota temporairement atteint. Réessaie dans une minute ; les derniers cours sont conservés.'), {quota:true, reason:'quota', retryAt:ledger.blockedUntil});
       if (reservation.wait) {
         notify('Prochain appel dans '+Math.ceil(reservation.wait/1000)+' s · quota gratuit');
         await new Promise((resolve, reject) => {
@@ -66,7 +66,10 @@
       try { localStorage.setItem('mp-td-budget-v4', JSON.stringify({ day: next.day, count: next.count, last: Date.now() })); } catch { throw Error('Stockage indisponible : impossible de suivre les quotas.'); }
       notify('Réception du cours…');
       try { return await fetcher(signal); } catch (e) {
-        if (e.quota) try { localStorage.setItem('mp-td-budget-v4', JSON.stringify({ day: next.day, count: next.count, last: Date.now(), blockedUntil: Date.now()+60000 })); } catch { /* no retry loop */ }
+        if (e.quota) {
+          e.retryAt = Date.now()+60000;
+          try { localStorage.setItem('mp-td-budget-v4', JSON.stringify({day:next.day, count:next.count, last:Date.now(), blockedUntil:e.retryAt})); } catch { /* no retry loop */ }
+        }
         throw e;
       }
     };

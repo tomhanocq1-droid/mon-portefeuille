@@ -2,11 +2,13 @@
 const $=id=>document.getElementById(id), euro=n=>Number.isFinite(n)?n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'—', esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), sign=n=>n>=0?'pos':'neg';let s;let storageLocked=false;let originalStorage=null;
 try { originalStorage=localStorage.getItem('mp-v1');s=originalStorage?MP.validateState(JSON.parse(originalStorage)):{trades:[],assets:{},key:''}; }
 catch { storageLocked=true;s={trades:[],assets:{},key:''}; }
+if(window.MPPrivate?.recoveryError)storageLocked=true;
 if(!storageLocked&&originalStorage){try{if(!localStorage.getItem('mp-v1-before-sec-v1'))localStorage.setItem('mp-v1-before-sec-v1',originalStorage)}catch{storageLocked=true}}
 let chartMode='value',chartRange=0;function cleanSnapshots(a){return (Array.isArray(a)?a:[]).filter(p=>p&&Number.isFinite(p.t)&&p.t>0&&Number.isFinite(p.value)&&p.value>=0&&Number.isFinite(p.gain)).sort((a,b)=>a.t-b.t)}s.snapshots=cleanSnapshots(s.snapshots);
 // A snapshot is an observation at receipt time, in EUR and excluding cash balances.
 // A price sweep may span several eight-credit requests, for up to six hours.
 const SWEEP_MAX_AGE = 6 * 3600000;
+let refreshRun = null;
 function stateWithSnapshot(state, calculation, positions, observedAt) {
   const value = positions.reduce((sum, p) => sum + p.q * state.assets[p.id].price, 0);
   const cost = positions.reduce((sum, p) => sum + p.cost, 0);
@@ -25,13 +27,21 @@ function observeClosedPortfolio(state, calculation) {
 function resumePriceSweep(state, now) {
   const previous = state.chartPriceSweep;
   if (Number.isFinite(previous?.startedAt) && previous.startedAt <= now && now - previous.startedAt <= SWEEP_MAX_AGE) {
-    return { startedAt: previous.startedAt, receipts: { ...previous.receipts }, attempts: { ...previous.attempts } };
+    return { startedAt: previous.startedAt, receipts: { ...previous.receipts }, attempts: { ...previous.attempts }, issues: { ...previous.issues } };
   }
-  return { startedAt: now, receipts: {}, attempts: {} };
+  return { startedAt: now, receipts: {}, attempts: {}, issues: {} };
+}
+function sweepAfterPositionEdit(state, id) {
+  if (!state.chartPriceSweep) return null;
+  const sweep = resumePriceSweep(state, Date.now());
+  delete sweep.receipts[id];
+  delete sweep.attempts[id];
+  delete sweep.issues[id];
+  return sweep;
 }
 function hasSweepReceipt(sweep, id, asset, now) {
-  const receipt = Object.hasOwn(sweep.receipts, id) && sweep.receipts[id];
-  return Boolean(receipt && asset && receipt.symbol === asset.symbol && receipt.currency === (asset.currency || 'EUR') &&
+  const receipt = sweep.receipts && Object.hasOwn(sweep.receipts, id) && sweep.receipts[id];
+  return Boolean(receipt && now - sweep.startedAt <= SWEEP_MAX_AGE && asset && receipt.symbol === asset.symbol && receipt.currency === (asset.currency || 'EUR') &&
     receipt.price === asset.price && Number.isFinite(asset.price) && asset.price > 0 &&
     Number.isFinite(receipt.at) && receipt.at === asset.updatedAt && receipt.at >= sweep.startedAt && receipt.at <= now && now - receipt.at <= SWEEP_MAX_AGE);
 }
@@ -164,13 +174,16 @@ $('chart-period').onclick = event => {
 };
 function save(next=s){if(storageLocked)throw Error('Sauvegarde protégée : exporte les données originales avant de poursuivre.');try{localStorage.setItem('mp-v1',JSON.stringify(next));return true}catch{const message='Stockage plein ou inaccessible. Exporte une sauvegarde avant de fermer cette page.';$('storage-alert').textContent=message;$('storage-alert').classList.remove('hidden');throw Error(message)}}function calc(trades=s.trades){return MP.calculate(trades)}
 function identify(t){const codes={'US68389X1054':'ORCL','US75734B1008':'RDDT','US78392B2060':'SKHY','US55087P1049':'LYFT','US5949181045':'MSFT','US00724F1012':'ADBE','US3377381088':'FISV','US0378331005':'AAPL','US0231351067':'AMZN','US67066G1040':'NVDA','US88160R1014':'TSLA','US30303M1027':'META'};let sym=codes[t.id];if(sym){let m=s.assets[t.id]??={};if(!m.symbol){m.symbol=sym;m.currency='USD'}}}function autoIdentify(){for(const t of s.trades)identify(t)};let previousTrades=null,previousSnapshots=null;
+function pricedPositions(positions, assets) {
+  const known=positions.filter(p=>MP.finite(assets[p.id]?.price));
+  return {known, value:known.reduce((sum,p)=>sum+p.q*assets[p.id].price,0)};
+}
 function render(){
   autoIdentify();
   let c;
   try { c=calc(); } catch(error) { $('status').textContent=error.message; return; }
   const positions=Object.values(c.p).filter(a=>a.q>1e-8);
-  const known=positions.filter(p=>MP.finite(s.assets[p.id]?.price));
-  const value=known.reduce((sum,p)=>sum+p.q*s.assets[p.id].price,0);
+  const {known,value}=pricedPositions(positions,s.assets);
   const cost=positions.reduce((sum,p)=>sum+p.cost,0);
   const complete=known.length===positions.length;
   const latent=complete?value-cost:null, total=complete?latent+c.real+c.div:null;
@@ -204,7 +217,7 @@ function render(){
 function commit(ts,assets=s.assets){
   const calculation = calc(ts);
   const next = observeClosedPortfolio({ ...s, assets, trades: ts, chartPriceSweep: null }, calculation);
-  save(next); refreshController?.abort(); s=next; render();
+  save(next); refreshController?.abort(); refreshRun=null; s=next; render();
 }
 
 $('trade').date.value=MP.localISO();
@@ -241,75 +254,129 @@ document.addEventListener('click',e=>{
 });
 
 function parseCSV(text){text=text.replace(/^\uFEFF/,'');let first=text.split(/\r?\n/)[0],sep=first.includes(';')?';':',',rows=[],r=[],v='',q=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'){if(q&&text[i+1]==='"'){v+='"';i++}else q=!q}else if(!q&&c===sep){r.push(v);v=''}else if(!q&&c==='\n'){r.push(v.replace(/\r$/,''));rows.push(r);r=[];v=''}else v+=c}if(v||r.length){r.push(v.replace(/\r$/,''));rows.push(r)}return rows}const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),num=x=>{let v=String(x??'').replace(/[\s\u202f]/g,'');if(v.includes(',')&&v.includes('.'))v=v.lastIndexOf(',')>v.lastIndexOf('.')?v.replace(/\./g,'').replace(',','.'):v.replace(/,/g,'');else if(v.includes(','))v=v.replace(',','.');return v===''?NaN:Number(v)};function importCSV(text){let [h,...rows]=parseCSV(text),n=h.map(norm),idx=(re)=>n.findIndex(x=>re.test(x)),di=idx(/^date$/),ti=idx(/^(heure|time)$/),pi=idx(/^(produit|product)$/),ii=idx(/isin/),qi=idx(/^(quantite|quantity)$/),vi=idx(/^(valeur|value|montant)\s*\(?eur\)?$/),to=idx(/^(total(?:\s*\(?eur\)?)?|montant negocie eur)$/),pr=idx(/^(cours|price|prix)$/);if([di,pi,ii,qi,vi,to].some(i=>i<0))throw Error('Colonnes non reconnues : export Transactions avec Valeur EUR et Total EUR requis.');let out=[],errors=[];for(let [i,r] of rows.entries()){if(!r.some(x=>x.trim()))continue;let raw=r[di],date=/^\d{2}[\/.-]\d{2}[\/.-]\d{4}$/.test(raw)?raw.split(/[\/.-]/).reverse().join('-'):raw,qty=num(r[qi]),amount=Math.abs(num(r[vi])),total=Math.abs(num(r[to])),id=r[ii]?.trim(),fee=qty>0?total-amount:amount-total;if(!MP.validDate(date)||!id||!qty||!Number.isFinite(amount)||!Number.isFinite(total)||fee<-.02){errors.push(i+2);continue}let time=r[ti]||'',uid='csv:'+JSON.stringify([date,time,id,qty,amount,total,r[r.length-1]]);out.push({uid,date,time,id,name:r[pi],type:qty>0?'buy':'sell',qty:Math.abs(qty),amount,fee:Math.max(0,fee),currency:r[pr+1]||'EUR'})}return {out,errors}}$('csv').onchange=async e=>{if(!e.target.files.length)return;$('preview').textContent='Lecture du fichier…';try{let {out,errors}=importCSV(await e.target.files[0].text()),seen=new Set(s.trades.map(t=>t.uid)),fresh=out.filter(t=>{if(seen.has(t.uid))return false;seen.add(t.uid);return true});$('preview').innerHTML=`<p>${fresh.length} nouvelles opérations, ${out.length-fresh.length} doublons, ${errors.length} lignes ignorées ${esc(errors.join(', '))}.</p><small>${fresh.slice(0,5).map(t=>esc(t.date+' '+t.name+' '+t.type+' '+euro(t.amount))).join('<br>')}</small><button id="confirmimport">Confirmer l’import</button>`;$('confirmimport').onclick=()=>{try{calc([...s.trades,...fresh]);const assets={...s.assets};for(let t of fresh)assets[t.id]??={currency:t.currency,symbol:''};commit([...s.trades,...fresh],assets);$('preview').textContent='Import terminé. Les symboles connus sont reconnus automatiquement.';if(s.key)refresh()}catch(e){alert(e.message)}}}catch(e){$('preview').textContent='Import impossible : '+e.message}finally{e.target.value=''}};
-$('api').value=s.key||'';$('savekey').onclick=()=>{try{const next={...s,key:$('api').value.trim()};save(next);s=next;notifyUser('Clé de cotation enregistrée.');refresh()}catch(error){notifyUser(safeError(error))}};let busy=false, refreshController=null;
-async function refresh(){
-  if(busy)return;
-  if(storageLocked){$('status').textContent='Les données locales sont protégées. Consulte le message de sauvegarde en haut de page.';return}
-  const calculation = calc();
-  const positions = Object.values(calculation.p).filter(p => p.q > 1e-8);
+$('api').value=s.key||'';$('savekey').onclick=()=>{try{const next={...s,key:$('api').value.trim()};save(next);if(next.key!==s.key){refreshController?.abort();refreshRun=null;}s=next;notifyUser('Clé de cotation enregistrée.');if(busy){document.dispatchEvent(new Event('mp-refresh'));}else refresh()}catch(error){notifyUser(safeError(error))}};let busy=false, refreshController=null;
+function signalRefresh() { document.dispatchEvent(new Event('mp-refresh')); }
+async function refresh() {
+  if (busy) return;
+  if (storageLocked) { signalRefresh(); return; }
+  const calculation = calc(), positions = Object.values(calculation.p).filter(p => p.q > 1e-8);
+  const run = refreshRun = {
+    sweep:resumePriceSweep(s,Date.now()), phase:'idle', current:null, live:'', stop:'', retryAt:0
+  };
   if (!positions.length) {
     try {
-      const next = observeClosedPortfolio(s, calculation);
+      const next = observeClosedPortfolio(s,calculation);
       if (next !== s) { save(next); s=next; drawChart(); }
-      $('status').textContent = 'Aucune position à actualiser.';
-    } catch (error) { $('status').textContent = safeError(error); }
+    } catch { run.stop='storage'; }
+    signalRefresh();
     return;
   }
-  if(!s.key){$('status').textContent='Renseigne ta clé API dans Réglages, ou saisis les cours manquants manuellement.';return}
-  busy=true;refreshController=new AbortController();const signal=refreshController.signal;
-  $('refresh').disabled=false;$('refresh').textContent='Arrêter l’actualisation';$('refresh').setAttribute('aria-busy','true');
-  let messages=[],cache=Object.create(null),used=0;
-  const sweep=resumePriceSweep(s,Date.now());
-  const expected=s.trades,requestKey=s.key;
-  const assetSignature=()=>JSON.stringify(Object.entries(s.assets).map(([id,a])=>[id,a.symbol,a.currency]));
-  const originalAssets=assetSignature();
-  const unchanged=()=>s.trades===expected&&s.key===requestKey&&assetSignature()===originalAssets;
-  let progress='Préparation des cotations…';
-  const status=message=>{$('status').textContent=progress+' · '+message+(messages.length?'\n'+messages.join('\n'):'')};
-  async function quote(symbol){
-    signal.throwIfAborted();if(cache[symbol])return cache[symbol];
-    if(used>=8)throw Error('Suite des cours au prochain cycle.');used++;
-    const j=await getJSON('https://api.twelvedata.com/price?symbol='+encodeURIComponent(symbol)+'&apikey='+encodeURIComponent(requestKey),{signal,onStatus:status}),price=Number(j.price);
-    if(!Number.isFinite(price)||price<=0)throw Error('Cours indisponible pour ce symbole.');return cache[symbol]=price;
+  if (!s.key) { signalRefresh(); return; }
+
+  busy=true;
+  run.phase='running';
+  const initial=pricedPositions(positions,s.assets);
+  run.initial={count:initial.known.length,value:initial.value};
+  run.savedPrices=0;
+  refreshController=new AbortController();
+  const signal=refreshController.signal, expected=s.trades, requestKey=s.key;
+  const prices=new Map(), deferred=[];
+  const now=Date.now();
+  // A restored legacy sweep may already contain every receipt but have no matching saved point.
+  if (positions.every(p=>hasSweepReceipt(run.sweep,p.id,s.assets[p.id],now))) run.sweep=resumePriceSweep({},now);
+  const pending=positions.filter(p=>!hasSweepReceipt(run.sweep,p.id,s.assets[p.id],now));
+  const lastAttempt = id => Number.isFinite(run.sweep.attempts[id]) ? run.sweep.attempts[id] : 0;
+  pending.sort((a,b)=>lastAttempt(a.id)-lastAttempt(b.id));
+  $('refresh').textContent='Arrêter l’actualisation';
+  $('refresh').setAttribute('aria-busy','true');
+  signalRefresh();
+
+  function checkCurrent() {
+    signal.throwIfAborted();
+    if (refreshRun!==run || s.trades!==expected || s.key!==requestKey) throw new DOMException('Actualisation interrompue.','AbortError');
   }
-  try{
-    const start = Date.now();
-    const attempted = id => Number.isFinite(sweep.attempts[id]) ? sweep.attempts[id] : 0;
-    positions.sort((a,b) => Number(hasSweepReceipt(sweep,a.id,s.assets[a.id],start)) - Number(hasSweepReceipt(sweep,b.id,s.assets[b.id],start)) || attempted(a.id) - attempted(b.id));
-    for(const [index,a] of positions.entries()){
-      signal.throwIfAborted();progress=(index+1)+'/'+positions.length+' · '+(a.name||a.id);
-      const m=s.assets[a.id];if(!m?.symbol){messages.push((a.name||a.id)+' : symbole manquant');continue}
-      const cur=m.currency||'EUR',needed=[m.symbol,...(cur==='EUR'?[]:[cur+'/EUR'])].filter(symbol=>!cache[symbol]).length;
-      if(used+needed>8){messages.push((a.name||a.id)+' : prochain cycle (quota gratuit)');continue}
-      try{
-        status('Chargement…');let price=await quote(m.symbol);if(cur!=='EUR')price*=await quote(cur+'/EUR');
-        signal.throwIfAborted();if(!unchanged())throw Object.assign(Error('Opérations ou réglages modifiés : relance l’actualisation.'),{name:'AbortError'});
-        const at=Date.now();
-        sweep.receipts[a.id]={symbol:m.symbol,currency:cur,price,at};
-        sweep.attempts[a.id]=at;
-        let next={...s,assets:{...s.assets,[a.id]:{...m,price,updatedAt:at,stamp:'Cours reçu '+new Date(at).toLocaleString('fr-FR')}},chartPriceSweep:sweep};
-        const complete=positions.every(p=>hasSweepReceipt(sweep,p.id,next.assets[p.id],at));
-        if(complete) next=stateWithSnapshot({...next,chartPriceSweep:null},calculation,positions,at);
-        try { save(next); } catch(error) { throw Object.assign(error,{storageFailure:true}); }
-        s=next;render();messages.push((a.name||a.id)+' : actualisé');status('Cours enregistré');
-        if(complete) { messages.push('Mesure complète enregistrée dans la courbe.'); break; }
-      }catch(e){
-        if(signal.aborted||e.name==='AbortError'||e.quota||e.storageFailure)throw e;
-        // Rotate past unavailable symbols, even after re-opening the PWA.
-        sweep.attempts[a.id]=Date.now();
-        delete sweep.receipts[a.id];
-        const next={...s,chartPriceSweep:sweep}; save(next);s=next;
-        messages.push((a.name||a.id)+' : '+safeError(e));
-        if(e.name==='TimeoutError')break;
+  function persist(next, sweep) {
+    checkCurrent();
+    try { save(next); } catch (error) { throw Object.assign(error,{storageFailure:true}); }
+    s=next;
+    run.sweep=sweep;
+  }
+  function quote(symbol) {
+    checkCurrent();
+    if (!prices.has(symbol)) {
+      const url='https://api.twelvedata.com/price?'+new URLSearchParams({symbol,apikey:requestKey});
+      const request=getJSON(url,{signal,onStatus:message=>{run.live=message;signalRefresh();}}).then(data=>{
+        const price=typeof data.price==='string'||typeof data.price==='number' ? Number(data.price) : NaN;
+        if (!Number.isFinite(price)||price<=0) throw Object.assign(Error('Cours indisponible.'),{reason:'price'});
+        return price;
+      });
+      // Share both successes and failures for a symbol or exchange rate within this batch.
+      prices.set(symbol,request);
+    }
+    return prices.get(symbol);
+  }
+  try {
+    for (const [index,p] of pending.entries()) {
+      checkCurrent();
+      const asset=s.assets[p.id];
+      if (!asset?.symbol) continue;
+      const currency=asset.currency||'EUR', pair=currency+'/EUR';
+      const needed=new Set([asset.symbol,...(currency==='EUR'?[]:[pair])].filter(sym=>!prices.has(sym)));
+      if (prices.size+needed.size>8) { deferred.push(p.id); continue; }
+      run.current=p.id;
+      run.step=(index+1)+'/'+pending.length+' · '+(p.name||asset.symbol);
+      run.live='Chargement…';
+      signalRefresh();
+      let converting=false;
+      try {
+        let price=await quote(asset.symbol);
+        if (currency!=='EUR') { converting=true; price*=await quote(pair); }
+        if (!Number.isFinite(price)||price<=0) throw Object.assign(Error('Conversion indisponible.'),{reason:'price'});
+        checkCurrent();
+        const at=Date.now(), previous=run.sweep;
+        const sweep={...previous,receipts:{...previous.receipts,[p.id]:{symbol:asset.symbol,currency,price,at}},
+          attempts:{...previous.attempts,[p.id]:at},issues:{...previous.issues}};
+        delete sweep.issues[p.id];
+        let next={...s,assets:{...s.assets,[p.id]:{...asset,price,updatedAt:at,stamp:'Cours reçu '+new Date(at).toLocaleString('fr-FR')}},chartPriceSweep:sweep};
+        const complete=positions.every(row=>hasSweepReceipt(sweep,row.id,next.assets[row.id],at));
+        if (complete) next=stateWithSnapshot({...next,chartPriceSweep:null},calculation,positions,at);
+        persist(next,sweep);
+        run.savedPrices++;
+        run.current=null;
+        if (complete) run.phase='complete';
+        render();
+        if (complete) break;
+      } catch (error) {
+        checkCurrent();
+        if (error.storageFailure) throw error;
+        const reason=error.name==='TimeoutError'?'timeout':(error.reason||(error.quota?'quota':'source'));
+        const shared=['auth','network','timeout','quota','dailyQuota'].includes(reason);
+        const issue=converting&&!shared?'fx':reason;
+        const previous=run.sweep;
+        const sweep={...previous,attempts:{...previous.attempts,[p.id]:Date.now()},issues:{...previous.issues,[p.id]:issue}};
+        persist({...s,chartPriceSweep:sweep},sweep);
+        run.current=null;
+        if (shared) { run.stop=reason; run.retryAt=error.retryAt||0; break; }
       }
     }
-    if(s.chartPriceSweep){
-      const received=positions.filter(p=>hasSweepReceipt(sweep,p.id,s.assets[p.id],Date.now())).length;
-      messages.push('Courbe : '+received+'/'+positions.length+' positions actualisées. La mesure sera enregistrée une fois la couverture complète.');
+    if (deferred.length && run.phase!=='complete') {
+      const issues={...run.sweep.issues};
+      for (const id of deferred) if (!Object.hasOwn(issues,id)) issues[id]='batch';
+      const sweep={...run.sweep,issues};
+      persist({...s,chartPriceSweep:sweep},sweep);
     }
-    $('status').textContent=messages.join('\n')||'Aucune position à actualiser.';
-  }catch(e){$('status').textContent=(e.name==='AbortError'?'Actualisation arrêtée. Les derniers cours reçus sont conservés.':safeError(e))+(messages.length?'\n'+messages.join('\n'):'')}
-  finally{busy=false;refreshController=null;$('refresh').disabled=false;$('refresh').innerHTML=icon('refresh')+'Actualiser les cours';$('refresh').removeAttribute('aria-busy')}
+  } catch (error) {
+    run.stop=error.storageFailure?'storage':signal.aborted||error.name==='AbortError'?'cancelled':'source';
+  } finally {
+    run.current=null;
+    if (run.phase==='running') run.phase='partial';
+    busy=false;
+    refreshController=null;
+    $('refresh').innerHTML=icon('refresh')+'Actualiser les cours';
+    $('refresh').removeAttribute('aria-busy');
+    signalRefresh();
+    if (s.key && s.key!==requestKey) refresh();
+  }
 }
 $('refresh').onclick=()=>busy?refreshController.abort():refresh();
 setInterval(()=>{if(!document.hidden&&s.key&&!storageLocked)refresh()},900000);
@@ -318,9 +385,32 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)refreshCont
 
 
 function downloadJSON(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('backup').onclick=()=>{const {key,fmpKey,fhKey,...data}=s;downloadJSON(data,'mon-portefeuille.json')};
-$('restore').onchange=async e=>{try{if(!e.target.files.length)return;if(storageLocked)throw Error('Les données originales sont protégées. Exporte-les avant toute restauration.');const d=MP.validateState(JSON.parse(await e.target.files[0].text()));if(confirm('Remplacer les opérations actuelles par cette sauvegarde ? Les clés API actuelles seront conservées.')){const next={...s,...d,key:s.key,fmpKey:s.fmpKey,fhKey:s.fhKey,chartPriceSweep:null,snapshots:cleanSnapshots(d.snapshots),research:d.research||{},watch:d.watch||[],manualEvents:d.manualEvents||[]};save(next);refreshController?.abort();s=next;render();drawResearch();drawCalendar()}}catch(e){alert(safeError(e))}finally{e.target.value=''}};
-$('reset').onclick=()=>{if(storageLocked)return alert('Les données originales restent protégées.');if(confirm('Supprimer les opérations, favoris et dates de cet appareil ? Une copie de secours locale sera conservée.')){try{localStorage.setItem('mp-v1-before-reset',JSON.stringify(s));const next={...s,chartPriceSweep:null,trades:[],assets:{},snapshots:[],research:{},watch:[],manualEvents:[]};save(next);refreshController?.abort();s=next;render();drawResearch();drawCalendar()}catch(e){alert(safeError(e))}}};
+$('backup').onclick=()=>{
+  try {
+    const {key,fmpKey,fhKey,...portfolio}=s;
+    downloadJSON({...portfolio,convictionBackup:MPPrivate.extra()},'mon-portefeuille.json');
+  } catch { notifyUser('Sauvegarde complète impossible. Vérifie le stockage des convictions et des hypothèses.'); }
+};
+$('restore').onchange=async e=>{
+  try {
+    if(!e.target.files.length)return;
+    if(storageLocked)throw Error('Les données originales sont protégées. Exporte-les avant toute restauration.');
+    const {convictionBackup,...raw}=JSON.parse(await e.target.files[0].text());
+    const d=MP.validateState(raw);
+    if(convictionBackup!==undefined)MPPrivate.validateExtra(convictionBackup);
+    const message=convictionBackup?'Restaurer le portefeuille, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':'Restaurer ce portefeuille ? Les clés, convictions et hypothèses DCF actuelles seront conservées.';
+    if(!confirm(message))return;
+    await MPPrivate.locked(()=>{
+      const next={...s,...d,key:s.key,fmpKey:s.fmpKey,fhKey:s.fhKey,chartPriceSweep:null,snapshots:cleanSnapshots(d.snapshots),research:d.research||{},watch:d.watch||[],manualEvents:d.manualEvents||[]};
+      if(convictionBackup===undefined)save(next);else MPPrivate.restore(next,convictionBackup);
+      refreshController?.abort();refreshRun=null;s=next;
+      if(convictionBackup!==undefined) { MPCompany.reloadPersonal();document.dispatchEvent(new Event('mp-private-restored')); }
+      render();drawResearch();drawCalendar();
+    });
+    notifyUser('Sauvegarde restaurée.');
+  } catch(error){alert(safeError(error));}finally{e.target.value='';}
+};
+$('reset').onclick=()=>{if(storageLocked)return alert('Les données originales restent protégées.');if(confirm('Supprimer les opérations, favoris et dates de cet appareil ? Une copie de secours locale sera conservée.')){try{localStorage.setItem('mp-v1-before-reset',JSON.stringify(s));const next={...s,chartPriceSweep:null,trades:[],assets:{},snapshots:[],research:{},watch:[],manualEvents:[]};save(next);refreshController?.abort();refreshRun=null;s=next;render();drawResearch();drawCalendar()}catch(e){alert(safeError(e))}}};
 render();
 if(storageLocked){$('storage-alert').classList.remove('hidden');$('storage-alert').innerHTML='Les données locales sont protégées : lecture ou sauvegarde impossible. Les écritures sont suspendues. <button id="recover-original" class="secondary">Exporter les données originales</button>';$('recover-original').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([originalStorage||''],{type:'application/json'}));a.download='mon-portefeuille-recuperation-privee.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};}
 if(!storageLocked && (s.key || s.trades.some(t=>t.type==='sell')))refresh();

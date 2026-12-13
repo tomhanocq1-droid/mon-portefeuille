@@ -42,7 +42,7 @@ try{
    }
    await page.locator('#close-company').click();
    if(previous){await page.locator('#research-query').fill('');await page.locator('[data-score="watch"]').click();}
-   else await tab('favorites');
+   else {await tab('favorites');await page.locator('[data-conviction-view=watch]').click();}
    await shot('favoris');await tab('calendar');await shot('calendrier');
    if(previous)await tab('transactions');else{await tab('home');await page.locator('[data-tab="transactions"]').click();}
    await shot('operations');

@@ -46,8 +46,9 @@ $('asset-form').onsubmit=e=>{
   const changed=symbol!==old.symbol||currency!==(old.currency||'EUR');
   const asset={...old,...(changed?{updatedAt:null,stamp:'Ancien cours en euros, à vérifier'}:{}),symbol,currency,...manual};
   try{
-    const next={...s,chartPriceSweep:null,assets:{...s.assets,[positionId]:asset}};
-    save(next);refreshController?.abort();s=next;render();$('position-dialog').close();notifyUser('Position mise à jour.');
+    const invalidate=changed||Boolean(raw);
+    const next={...s,chartPriceSweep:invalidate?sweepAfterPositionEdit(s,positionId):s.chartPriceSweep,assets:{...s.assets,[positionId]:asset}};
+    save(next);if(invalidate){refreshController?.abort();refreshRun=null;}s=next;render();$('position-dialog').close();notifyUser('Position mise à jour.');
   }catch(error){$('asset-error').textContent=safeError(error);}
 };
 function fillFilters(){
@@ -124,7 +125,9 @@ window.addEventListener('popstate',e=>{
   const state=e.state||{};
   for(const d of document.querySelectorAll('dialog[open]'))if(d.id!==state.mpDialog)d.close();
   if(activePage!==(state.mpPage||'home'))displayPage(state.mpPage||'home');
+  if(state.mpDialog==='thesis-dialog')window.MPConvictionUI?.reopen(state.target);
   if(state.mpDialog==='position-dialog')openPosition(state.target);
+  if(state.mpDialog==='refresh-dialog')openSheet('refresh-dialog');
   if(state.mpDialog==='filters-dialog'){fillFilters();openSheet('filters-dialog');}
   if(state.mpDialog==='company-dialog'&&!$('company-dialog').open)showCompany(state.target);
 });
