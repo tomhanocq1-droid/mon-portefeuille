@@ -28,9 +28,11 @@
     const manual=window.MPConvictionUI?.reference(sec);
     if(document.activeElement!==input)input.value=manual?.raw??'';
     input.placeholder=ref?.source==='Twelve Data'?String(ref.price):'Saisir un cours';
+    $('reverse-scenario').textContent='DCF inversé · '+C.scenarioLabels[ctx.scenario]+' · '+(a.confirmed?'personnel confirmé':'indicatif');
     $('reverse-unit').textContent=a.currency;
     $('reverse-reference').textContent=ref?.price>0?ref.price.toLocaleString('fr-FR',{maximumFractionDigits:4})+' '+ref.currency+' · '+ref.source+' · '+seenDate(ref.at):'Cours de référence indisponible. Tu peux saisir ton propre cours.';
     $('reverse-live').hidden=!manual;
+    $('reverse-live').textContent=ctx.quote?.symbol===sec.symbol&&MPV.quoteUsable(ctx.quote,a.currency)?'Utiliser le cours Twelve Data':'Effacer le cours manuel';
     $('reverse-growth').textContent=percent(implied);
     $('reverse-message').textContent=!MP.finite(implied)?snap.reverseReason:
       !MP.finite(personal)?'La croissance implicite reproduit ce cours avec les paramètres du scénario.':
@@ -54,7 +56,7 @@
     const box=$('reverse-dcf');if(!box)return;
     if(!box.querySelector('#reverse-growth')) {
       selected='implied';
-      box.innerHTML='<h3>Les attentes intégrées dans le cours</h3><small>DCF inversé · scénario sélectionné</small><strong id="reverse-growth" class="reverse-number"></strong><p id="reverse-message"></p><label>Cours de référence par action (<span id="reverse-unit"></span>)<input name="reference" type="number" step="any" min="0" inputmode="decimal"></label><small id="reverse-reference"></small><button type="button" class="text-button" id="reverse-live">Utiliser le cours Twelve Data</button><div class="reverse-chart" role="group" aria-label="Comparaison des croissances">'+Object.entries(labels).map(([k,v])=>'<button data-series="'+k+'"><span>'+v+'</span><b></b><span class="reverse-track" aria-hidden="true"><i></i></span></button>').join('')+'</div><small id="reverse-legend"></small><button class="secondary wide" id="reverse-attach">Rattacher la valorisation à ma thèse</button><details><summary>Comment lire ce calcul</summary><p>Le flux initial, la durée, le taux et les actions viennent du scénario ci-dessus. La dette nette intervient une fois en FCFF. Le calcul cherche la croissance qui reproduit ton cours. Il dépend des hypothèses retenues.</p></details><p role="status" id="reverse-error"></p>';
+      box.innerHTML='<h3>Les attentes intégrées dans le cours</h3><small id="reverse-scenario"></small><strong id="reverse-growth" class="reverse-number"></strong><p id="reverse-message"></p><label>Cours de référence par action (<span id="reverse-unit"></span>)<input name="reference" type="number" step="any" min="0" inputmode="decimal"></label><small id="reverse-reference"></small><button type="button" class="text-button" id="reverse-live">Utiliser le cours Twelve Data</button><div class="reverse-chart" role="group" aria-label="Comparaison des croissances">'+Object.entries(labels).map(([k,v])=>'<button data-series="'+k+'"><span>'+v+'</span><b></b><span class="reverse-track" aria-hidden="true"><i></i></span></button>').join('')+'</div><small id="reverse-legend"></small><button class="secondary wide" id="reverse-attach">Rattacher la valorisation à ma thèse</button><details><summary>Comment lire ce calcul</summary><p>Le flux initial, la durée, le taux et les actions viennent du scénario ci-dessus. La dette nette intervient une fois en FCFF. Le calcul cherche la croissance qui reproduit ton cours. Il dépend des hypothèses retenues.</p></details><p role="status" id="reverse-error"></p>';
       box.querySelector('[name=reference]').oninput=e=>setReference(e.target.value);
       $('reverse-live').onclick=()=>setReference(null);
       box.querySelector('.reverse-chart').onclick=e=>{const key=e.target.closest('[data-series]')?.dataset.series;if(key){selected=key;paint();}};

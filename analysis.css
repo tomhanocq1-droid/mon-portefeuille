@@ -193,3 +193,6 @@
 .reverse-track::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid var(--muted)}
 .reverse-track i{height:100%;position:absolute;background:var(--blue);border-radius:4px}
 #reverse-attach{margin-top:12px}#reverse-legend{min-height:32px}
+
+/* Keep the heading visible below the sticky company tabs when jumping to the reverse DCF. */
+#reverse-dcf{scroll-margin-block-start:calc(68px + env(safe-area-inset-top,0px))}

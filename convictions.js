@@ -20,7 +20,8 @@
   const ops={gt:'>',gte:'≥',lt:'<',lte:'≤',eq:'=',between:'entre'};
   const statuses={analysis:'En analyse',watch:'À surveiller',held:'Détenue',closed:'Clôturée',archived:'Archivée'};
   const notes={summary:'Pourquoi cette entreprise m’intéresse',business:'Modèle économique',advantage:'Avantages concurrentiels',growth:'Perspectives de croissance',risks:'Principaux risques',invalidation:'Ce qui pourrait remettre en question ma conviction'};
-  const fields=Object.keys(notes), scenarioNames=['pessimistic','central','optimistic'];
+  const scenarioLabels={pessimistic:'Pessimiste',central:'Central',optimistic:'Optimiste'};
+  const fields=Object.keys(notes), scenarioNames=Object.keys(scenarioLabels);
   const finite=C.finite, plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
   const optionalNumber=x=>x===null||finite(x), iso=x=>typeof x==='string'&&C.validDate(x);
   const date=x=>Number.isSafeInteger(x)&&x>0, str=(s,max=8000)=>typeof s==='string'&&s.length<=max;
@@ -187,6 +188,6 @@
     if (prev.periodEnd===financial.periodEnd && prev.sourceAt===financial.sourceAt && prev.methodVersion===financial.methodVersion && prev.currency===financial.currency && JSON.stringify(prev.values)===JSON.stringify(financial.values)) return doc;
     return {...doc,theses:doc.theses.map(x=>x.id===t.id?{...x,latest:financial}:x)};
   }
-  const api={metrics,ops,statuses,notes,fields,scenarioNames,empty,stamp,newId,instrument,sameSecurity,securityKey,financialSnapshot,valuationSnapshot,validScenario,compare,evaluate,tally,comparableGrowth,strategy,blank,makeRule,newDraft,validate,saveVersion,updateLatest};
+  const api={metrics,ops,statuses,notes,fields,scenarioNames,scenarioLabels,empty,stamp,newId,instrument,sameSecurity,securityKey,financialSnapshot,valuationSnapshot,validScenario,compare,evaluate,tally,comparableGrowth,strategy,blank,makeRule,newDraft,validate,saveVersion,updateLatest};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.MPConvictions=api;
 })(globalThis);

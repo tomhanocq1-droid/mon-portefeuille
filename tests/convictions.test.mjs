@@ -58,8 +58,8 @@ test('les anciennes, absentes et qualitatives restent hors du dénominateur',()=
 });
 test('comparaison historique réservée au proxy FCFE sur le même périmètre',()=>{
   const f=annual(),base={...a,method:'fcfe-proxy',fcfBasis:'corporels',sourcePeriod:f.periodEnd};
-  assert.equal(C.comparableGrowth(base,f),.13);
-  for(const change of [{method:'fcff'},{method:'fcfe'},{fcfBasis:'saisie manuelle'},{fcfBasis:'corporels et incorporels'},{currency:'EUR'},{sourcePeriod:'2024-12-31'}])assert.equal(C.comparableGrowth({...base,...change},f),null);
+  assert.equal(C.comparableGrowth(base,f,at),.13);
+  for(const change of [{method:'fcff'},{method:'fcfe'},{fcfBasis:'saisie manuelle'},{fcfBasis:'corporels et incorporels'},{currency:'EUR'},{sourcePeriod:'2024-12-31'}])assert.equal(C.comparableGrowth({...base,...change},f,at),null);
 });
 function example() {
   const f=annual(),scenarios=Object.fromEntries(C.scenarioNames.map(k=>[k,{...a}]));

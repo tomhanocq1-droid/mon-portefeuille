@@ -1,12 +1,14 @@
-# Mon Portefeuille · V5.0
+# Mon Portefeuille · V6.0
 
-L’accueil affiche la valeur des titres en euros et les relevés enregistrés sur l’appareil. Explorer regroupe le catalogue Nasdaq et les fiches à cinq onglets. Les favoris et le calendrier disposent chacun de leur espace. L’apparence claire, sombre ou automatique se règle depuis l’accueil.
+Dans **Explorer**, ouvre une entreprise et touche **Créer ma thèse** pour noter pourquoi tu la suis. L’espace **Convictions** réunit tes thèses et tes favoris. Chaque révision conserve les chiffres et les hypothèses que tu connaissais à cette date. Dans **Valorisation**, le DCF inversé indique la croissance des flux nécessaire pour retrouver le cours choisi.
 
-[Parcourir les écrans avant et après](docs/APERCUS-V5.md) · [Navigation et système de design](docs/INTERFACE-V5.md) · [Conventions de valorisation](docs/VALORISATION.md)
+L’accueil conserve le portefeuille et sa courbe en euros. Le calendrier affiche les prochaines publications connues.
+
+[Utiliser les convictions et le DCF inversé](docs/CONVICTIONS-V6.md) · [Navigation et design de la V5](docs/INTERFACE-V5.md) · [Conventions de valorisation](docs/VALORISATION.md)
 
 PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO connecté, aucune donnée privée transmise au dépôt. L’application fonctionne sans dépendance JavaScript distante.
 
-## Nouveautés de cette branche
+## Autres fonctionnalités
 
 - Screener Nasdaq alimenté par les fichiers publics SEC, sans clé FMP.
 - Tri par score, filtres 5/6 et 6/6, recherche, favoris et détails annuels.
@@ -38,6 +40,8 @@ npm test
 npx playwright install chromium webkit
 npm run test:browser
 BROWSER_ENGINE=webkit npm run test:browser
+node tests/convictions-browser.mjs
+BROWSER_ENGINE=webkit node tests/convictions-browser.mjs
 npm run preview
 ```
 

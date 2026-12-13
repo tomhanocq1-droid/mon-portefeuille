@@ -10,7 +10,7 @@
   const securityLabel=i=>i.symbol+' · '+i.mic+(i.cik?' · CIK '+i.cik:' · CIK indisponible');
   let doc=C.empty(),issue='',view='theses',editor=null,reading=null,historyIndex=null,pending=Promise.resolve();
   const retained=new Map();
-  let outstandingWrites=0;
+  let outstandingWrites=0,refreshing=false,refreshNote='',displayedIssuerChange=false;
   function load() {
     try {doc=P.read();issue=P.recoveryError||'';} catch {issue='Le stockage des convictions est illisible. Tu peux exporter la copie originale.';}
   }
@@ -70,7 +70,12 @@
   }
   function countText(content,financial) {
     const n=C.tally(content.rules,financial);
-    return n.met+' / '+n.evaluated+' hypothèses évaluables respectées'+(n.unknown?' · '+n.unknown+' à vérifier':'');
+    if(!n.evaluated)return n.unknown?'Aucune hypothèse évaluable · '+n.unknown+' à vérifier':'Aucune hypothèse renseignée';
+    return 'Hypothèses respectées · '+n.met+' sur '+n.evaluated+(n.unknown?' · '+n.unknown+' à vérifier':'');
+  }
+  function issuerChanged(sec) {
+    const row=companyIndex.get(sec.symbol);
+    return !!row&&!C.sameSecurity(sec,C.instrument(row));
   }
   function drawList() {
     if(!$('thesis-list'))return;
@@ -78,16 +83,16 @@
     for(const b of document.querySelectorAll('[data-conviction-view]'))b.setAttribute('aria-pressed',String(b.dataset.convictionView===view));
     const company=window.MPCompany?.thesisContext();
     if(company&&$('company-thesis'))$('company-thesis').textContent=thesisFor(C.instrument(company.row))?'Consulter ma thèse':'Créer ma thèse';
-    const status=$('conviction-state');status.hidden=!issue;status.textContent=issue;
+    const status=$('conviction-state');status.hidden=!(issue||refreshNote);status.textContent=issue||refreshNote;
     if(issue){const b=document.createElement('button');b.textContent='Exporter la copie originale';b.className='text-button';b.onclick=()=>{const raw=localStorage.getItem(P.KEY);if(raw!==null)downloadJSON({original:raw},'convictions-recuperation.json');};status.append(b);}
     if(view!=='theses')return;
     const cards=[...doc.theses].sort((a,b)=>b.updatedAt-a.updatedAt).map(t=>{
       const v=t.versions.at(-1),c=v.content;
-      return '<button class="thesis-card" data-thesis-id="'+esc(t.id)+'"><small>'+esc(t.security.symbol)+' · '+C.statuses[c.status]+'</small><strong>'+esc(t.security.name)+'</strong>'+(c.summary?'<span>'+esc(c.summary.slice(0,160))+'</span>':'')+'<small>'+esc(c.rules.length?countText(c,t.latest):'Aucune hypothèse renseignée')+'</small></button>';
+      return '<button class="thesis-card" data-thesis-id="'+esc(t.id)+'"><small>'+esc(t.security.symbol)+' · '+C.statuses[c.status]+'</small><strong>'+esc(t.security.name)+'</strong>'+(c.summary?'<span>'+esc(c.summary.slice(0,160))+'</span>':'')+'<small>'+esc(issuerChanged(t.security)?'Émetteur à vérifier · comparaison suspendue':countText(c,t.latest))+'</small></button>';
     }).join('');
     const visibleDrafts=new Map(doc.drafts.map(d=>[d.id,d]));for(const [id,s] of retained)visibleDrafts.set(id,s.draft);
     const drafts=[...visibleDrafts.values()].map(d=>'<button class="thesis-card" data-thesis-draft="'+esc(d.id)+'"><small>Brouillon · '+esc(d.security.symbol)+'</small><strong>Reprendre ma saisie</strong></button>').join('');
-    $('thesis-list').innerHTML=cards||drafts?cards+drafts+'<button id="thesis-refresh" class="text-button">Actualiser les données SEC</button>':'<div class="empty-state"><h2>Ta première conviction</h2><p>Ouvre une entreprise dans Explorer, puis touche « Créer ma thèse » pour noter pourquoi tu la suis.</p><button class="secondary" data-go="screener">Ouvrir Explorer</button></div>';
+    $('thesis-list').innerHTML=cards||drafts?cards+drafts+'<button id="thesis-refresh" class="text-button"'+(refreshing?' disabled':'')+'>'+(refreshing?'Consultation du catalogue…':'Actualiser les données SEC')+'</button>':'<div class="empty-state"><h2>Ta première conviction</h2><p>Ouvre une entreprise dans Explorer, puis touche « Créer ma thèse » pour noter pourquoi tu la suis.</p><button class="secondary" data-go="screener">Ouvrir Explorer</button></div>';
   }
   function title(sec,text) {$('thesis-security').textContent=securityLabel(sec);$('thesis-title').textContent=text;}
   function show() {openSheet('thesis-dialog',C.securityKey(editor?.draft.security||reading.security));}
@@ -135,8 +140,8 @@
   function valuationInfo(v) {
     if(!v)return '<p>Aucune valorisation rattachée.</p>';
     const a=v.scenarios[v.scenario],ref=v.reference;
-    return '<div class="thesis-observation"><b>Valorisation du '+esc(dt(v.createdAt))+'</b><div class="thesis-compare"><span><small>Cours de référence</small><b>'+esc(ref?val(ref.price,ref.currency):'Indisponible')+'</b></span><span><small>Valeur par action</small><b>'+esc(val(v.intrinsic,a.currency))+'</b></span><span><small>Croissance implicite</small><b>'+val(v.reverseGrowth)+'</b></span><span><small>Rendement exigé</small><b>'+val(v.requiredReturn)+'</b></span></div><small>'+esc(ref?ref.source+' · '+dt(ref.at):'Cours non disponible')+'</small><small>Dernier cours de marché connu · '+esc(v.marketQuote?val(v.marketQuote.price,v.marketQuote.currency)+' · '+dt(v.marketQuote.at):'indisponible')+'</small><details><summary>Trois scénarios et hypothèses conservées</summary>'+C.scenarioNames.map((name,i)=>{
-      const x=v.scenarios[name];return '<p><b>'+['Pessimiste','Central','Optimiste'][i]+'</b> · '+esc(x.method.toUpperCase())+' · '+(x.confirmed?'personnel confirmé':'indicatif')+'</p><small>Flux initial '+val(x.fcf,x.currency)+' · '+val(x.shares,'actions')+' · '+(x.years??'—')+' ans · croissance '+val(x.growth)+' · actualisation '+val(x.discount)+' · croissance terminale '+val(x.terminal)+(x.method==='fcff'?' · dette et ajustements '+val(x.netDebt,x.currency):'')+' · exercice '+esc(x.sourcePeriod||'inconnu')+'</small>';
+    return '<div class="thesis-observation"><b>Valorisation du '+esc(dt(v.createdAt))+'</b><small>'+C.scenarioLabels[v.scenario]+' · '+(a.confirmed?'personnel confirmé':'indicatif')+'</small>'+(!MP.finite(v.reverseGrowth)&&v.reverseReason?'<small>'+esc(v.reverseReason)+'</small>':'')+'<div class="thesis-compare"><span><small>Cours de référence</small><b>'+esc(ref?val(ref.price,ref.currency):'Indisponible')+'</b></span><span><small>Valeur par action</small><b>'+esc(val(v.intrinsic,a.currency))+'</b></span><span><small>Croissance implicite</small><b>'+val(v.reverseGrowth)+'</b></span><span><small>Rendement exigé</small><b>'+val(v.requiredReturn)+'</b></span></div><small>'+esc(ref?ref.source+' · '+dt(ref.at):'Cours non disponible')+'</small><small>Dernier cours de marché connu · '+esc(v.marketQuote?val(v.marketQuote.price,v.marketQuote.currency)+' · '+dt(v.marketQuote.at):'indisponible')+'</small><details><summary>Trois scénarios et hypothèses conservées</summary>'+C.scenarioNames.map(name=>{
+      const x=v.scenarios[name];return '<p><b>'+C.scenarioLabels[name]+'</b> · '+esc(x.method.toUpperCase())+' · '+(x.confirmed?'personnel confirmé':'indicatif')+'</p><small>Flux initial '+val(x.fcf,x.currency)+' · '+val(x.shares,'actions')+' · '+(x.years??'—')+' ans · croissance '+val(x.growth)+' · actualisation '+val(x.discount)+' · croissance terminale '+val(x.terminal)+(x.method==='fcff'?' · dette et ajustements '+val(x.netDebt,x.currency):'')+' · exercice '+esc(x.sourcePeriod||'inconnu')+'</small>';
     }).join('')+'</details></div>';
   }
   function valuationPage(d) {
@@ -221,32 +226,36 @@
     const settings={...C.notes,horizon:'Horizon',status:'Statut',confidence:'Conviction personnelle',target:'Prix cible',safety:'Marge de sécurité',strategy:'Stratégie'};
     const show=(k,x)=>x==null||x===''?'Non renseigné':k==='strategy'?x.name:k==='status'?C.statuses[x]:k==='safety'?val(x):String(x);
     for(const [k,label] of Object.entries(settings))if(JSON.stringify(a[k])!==JSON.stringify(b[k]))lines.push(label+' · '+show(k,a[k])+' → '+show(k,b[k]));
+    const describe=r=>(r.kind==='manual'?r.note:C.metrics[r.metric][0]+' '+goal(r)+(r.note?' · '+r.note:''))+' · importance '+(r.importance==='high'?'élevée':'normale');
     for(const r of b.rules) {
       const old=a.rules.find(x=>x.id===r.id);
       if(!old)lines.push('Hypothèse ou condition ajoutée · '+(r.kind==='manual'?r.note:C.metrics[r.metric][0]+' '+goal(r)));
-      else if(JSON.stringify(old)!==JSON.stringify(r))lines.push('Hypothèse révisée · '+(old.kind==='manual'?old.note:C.metrics[old.metric][0]+' '+goal(old))+' → '+(r.kind==='manual'?r.note:C.metrics[r.metric][0]+' '+goal(r)));
+      else if(describe(old)!==describe(r))lines.push((r.role==='trigger'?'Condition révisée · ':'Hypothèse révisée · ')+describe(old)+' → '+describe(r));
     }
     for(const r of a.rules)if(!b.rules.some(x=>x.id===r.id))lines.push('Hypothèse ou condition retirée · '+(r.kind==='manual'?r.note:C.metrics[r.metric][0]));
     if(previous.valuation?.id!==v.valuation?.id)lines.push('Nouvel instantané de valorisation rattaché.');
     return lines.length?'<ul>'+lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<small>Réexamen enregistré avec les mêmes hypothèses personnelles.</small>';
   }
+  function personalInfo(c) {
+    return '<p>Horizon · '+esc(c.horizon||'Non renseigné')+' · conviction '+(c.confidence?c.confidence+'/5':'non renseignée')+'</p><p>Stratégie · '+esc(c.strategy?.name||'Sans stratégie')+' · cible '+val(c.target,c.currency)+' · marge recherchée '+val(c.safety)+'</p>'+
+      C.fields.filter(k=>k!=='summary'&&c[k]).map(k=>'<b>'+C.notes[k]+'</b><p class="thesis-copy">'+esc(c[k])+'</p>').join('');
+  }
   function drawDetail() {
     if(!reading||!dialog.open)return;
-    const t=thesisFor(reading.security)||reading, v=t.versions.at(-1),c=v.content,row=companyIndex.get(t.security.symbol);
-    const issuerChanged=row&&!C.sameSecurity(t.security,C.instrument(row));
-    const f=issuerChanged?C.financialSnapshot(t.security,null,null):t.latest,points=changes(v,f);
-    if(issuerChanged)points.unshift('L’identifiant SEC du titre a changé. Vérifie l’émetteur avant de comparer les comptes.');
-    const next=mergedEvents('all').find(e=>e.symbol===t.security.symbol&&e.date>=MP.localISO());
+    const t=thesisFor(reading.security)||reading, v=t.versions.at(-1),c=v.content;
+    const changed=issuerChanged(t.security);displayedIssuerChange=changed;
+    const f=changed?C.financialSnapshot(t.security,null,null):t.latest,points=changes(v,f);
+    if(changed)points.unshift('L’identifiant SEC du titre a changé. Vérifie l’émetteur avant de comparer les comptes.');
+    const next=!changed&&mergedEvents('all').find(e=>e.symbol===t.security.symbol&&e.date>=MP.localISO());
     const date=next?next.date+' · '+eventStatus(next):'Date inconnue';
     const n=historyIndex!==null&&t.versions[historyIndex]?historyIndex:t.versions.length-1, historical=t.versions[n];
     const group=(role,label)=>{const list=c.rules.filter(r=>r.role===role);return list.length?'<h3>'+label+'</h3>'+list.map(r=>observedRule(r,f)).join(''):'';};
     title(t.security,t.security.name);
-    $('thesis-body').innerHTML='<small>'+C.statuses[c.status]+' · créée le '+esc(dt(t.createdAt))+'</small><p class="thesis-copy">'+esc(c.summary||'Tu peux compléter les raisons de ta conviction lors du prochain réexamen.')+'</p><p><strong>'+esc(c.rules.length?countText(c,f):'Aucune hypothèse renseignée')+'</strong></p><button id="review-thesis" class="wide">Réexaminer ma thèse</button><small>Dernière révision · '+esc(dt(v.createdAt))+'</small><small>Prochaine publication · '+esc(date)+'</small>'+
+    $('thesis-body').innerHTML='<small>'+C.statuses[c.status]+' · créée le '+esc(dt(t.createdAt))+'</small><p class="thesis-copy">'+esc(c.summary||'Tu peux compléter les raisons de ta conviction lors du prochain réexamen.')+'</p><p><strong>'+esc(countText(c,f))+'</strong></p><button id="review-thesis" class="wide">Réexaminer ma thèse</button><small>Dernière révision · '+esc(dt(v.createdAt))+'</small><small>Prochaine publication · '+esc(date)+'</small>'+
       (points.length?'<h3>Points à réexaminer</h3><ul>'+points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'')+group('assumption','Suivi des hypothèses')+group('trigger','Conditions de remise en question')+
       '<small>SEC EDGAR · exercice '+esc(f.periodEnd||'inconnu')+' · données du '+esc(dt(f.sourceAt))+'</small><details><summary>Conviction et valorisation personnelles</summary>'+
-      '<p>Horizon · '+esc(c.horizon||'Non renseigné')+' · conviction '+(c.confidence?c.confidence+'/5':'non renseignée')+'</p><p>Stratégie · '+esc(c.strategy?.name||'Sans stratégie')+' · cible '+val(c.target,c.currency)+' · marge recherchée '+val(c.safety)+'</p>'+
-      C.fields.filter(k=>k!=='summary'&&c[k]).map(k=>'<b>'+C.notes[k]+'</b><p class="thesis-copy">'+esc(c[k])+'</p>').join('')+valuationInfo(v.valuation)+'</details>'+
-      '<details id="thesis-history"><summary>Historique des révisions ('+t.versions.length+')</summary><label>Version enregistrée<select id="thesis-history-select">'+options(t.versions.map((x,i)=>[i,'Version '+(i+1)+' · '+dt(x.createdAt)]).reverse(),n)+'</select></label><div id="thesis-historical"><h3>Changements depuis la version précédente</h3>'+revisionDifference(t.versions[n-1],historical)+'<p class="thesis-copy">'+esc(historical.content.summary)+'</p>'+
+      personalInfo(c)+valuationInfo(v.valuation)+'</details>'+
+      '<details id="thesis-history"><summary>Historique des révisions ('+t.versions.length+')</summary><label>Version enregistrée<select id="thesis-history-select">'+options(t.versions.map((x,i)=>[i,'Version '+(i+1)+' · '+dt(x.createdAt)]).reverse(),n)+'</select></label><div id="thesis-historical"><h3>Changements depuis la version précédente</h3>'+revisionDifference(t.versions[n-1],historical)+'<p class="thesis-copy">'+esc(historical.content.summary)+'</p><small>Statut · '+C.statuses[historical.content.status]+'</small>'+personalInfo(historical.content)+
       '<small>Instantané SEC · '+esc(historical.financial.periodEnd||'Exercice indisponible')+' · enregistré le '+esc(dt(historical.createdAt))+'</small>'+historical.content.rules.map(r=>observedRule(r,historical.financial,historical.createdAt)).join('')+valuationInfo(historical.valuation)+'</div></details>';
     $('review-thesis').onclick=()=>revision(t);
     $('thesis-history-select').onchange=e=>{historyIndex=Number(e.target.value);drawDetail();$('thesis-history').open=true;$('thesis-history-select').focus({preventScroll:true});};
@@ -268,6 +277,7 @@
     syncing=true;
     const beforeId=reading&&thesisFor(reading.security)?.latest.id;
     try {
+      drawList();
       const observations=[];
       for(const t of doc.theses) {
         const sec=t.security,row=companyIndex.get(sec.symbol);
@@ -284,9 +294,17 @@
         observations.push(C.financialSnapshot(sec,row,facts));
       }
       if(observations.length)await change(d=>observations.reduce((doc,f)=>C.updateLatest(doc,f),d));
-      if(reading&&dialog.open&&beforeId!==thesisFor(reading.security)?.latest.id){const expanded=$('thesis-history')?.open;drawDetail();if(expanded&&$('thesis-history'))$('thesis-history').open=true;}
+      if(reading&&dialog.open&&(beforeId!==thesisFor(reading.security)?.latest.id||displayedIssuerChange!==issuerChanged(reading.security))){const expanded=$('thesis-history')?.open;drawDetail();if(expanded&&$('thesis-history'))$('thesis-history').open=true;}
     } catch(e){$('conviction-state').hidden=false;$('conviction-state').textContent=draftError(e);}
     finally{syncing=false;if(again){again=false;queueMicrotask(synchronize);}}
+  }
+  async function refreshCatalog() {
+    refreshing=true;refreshNote='';factAttempts.clear();drawList();
+    try {
+      const loaded=await loadSEC();
+      refreshNote=loaded?'Catalogue consulté. '+$('research-status').textContent:'Catalogue indisponible. Les dernières observations enregistrées restent visibles.';
+    } catch { refreshNote='Impossible de consulter le catalogue. Réessaie plus tard.'; }
+    finally {refreshing=false;drawList();}
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('button');
@@ -294,7 +312,7 @@
     if(b.dataset.convictionView){view=b.dataset.convictionView;drawList();if(view==='watch')drawFavorites();}
     if(b.dataset.thesisId)detail(doc.theses.find(t=>t.id===b.dataset.thesisId));
     if(b.dataset.thesisDraft){const d=retained.get(b.dataset.thesisDraft)?.draft||doc.drafts.find(d=>d.id===b.dataset.thesisDraft);if(d)start(d);}
-    if(b.id==='thesis-refresh'){factAttempts.clear();loadSEC();}
+    if(b.id==='thesis-refresh'&&!refreshing)refreshCatalog();
   });
   document.addEventListener('mp-tab',e=>{if(e.detail==='favorites'){drawList();if(doc.theses.length&&!secData)loadSEC();}});
   for(const name of ['mp-catalog','mp-analysis'])document.addEventListener(name,synchronize);
