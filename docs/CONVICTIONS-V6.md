@@ -7,6 +7,8 @@
 3. Dans la fiche entreprise, ouvre **Valorisation → Les attentes intégrées dans le cours**. Utilise le cours disponible ou saisis un cours de référence dans la devise du scénario. Touche les barres pour lire le détail. **Rattacher la valorisation à ma thèse** ouvre un brouillon à enregistrer.
 4. Dans **Convictions → Mes thèses**, ouvre la thèse pour voir les valeurs initiales et actuelles. **Réexaminer ma thèse** ajoute une révision. **Historique des révisions** permet de relire chaque version avec ses risques, ses objectifs, sa valorisation et ses changements. Les favoris restent accessibles dans **Convictions → Favoris**.
 
+Les numéros de version suivent l’ordre d’enregistrement. Chaque nouvelle révision conserve l’identifiant de la précédente et l’heure indiquée par l’appareil. Après un changement d’appareil, un décalage d’horloge est signalé dans l’historique si la date recule. Les anciennes révisions dépourvues de ce lien restent lisibles dans leur ordre d’origine.
+
 Un brouillon se conserve sur l’appareil au fil de la saisie. Si l’espace manque, le formulaire le signale et permet d’exporter la saisie avant de fermer.
 
 ## Comment lire le suivi

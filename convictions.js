@@ -129,6 +129,12 @@
       Array.isArray(v.rules)&&v.rules.length<=80&&unique(v.rules,r=>r?.id)&&v.rules.every(r=>validRule(r,draft));
   }
   const validVersion=(v,sec)=>validStamp(v)&&validContent(v.content)&&validFinancial(v.financial)&&sameSecurity(sec,v.financial.security)&&validValuation(v.valuation)&&(!v.valuation||sameSecurity(sec,v.valuation.security));
+  // A restored device can have an earlier clock. Preserve actual timestamps and use
+  // the predecessor to verify append order. Legacy snapshots only have timestamps.
+  function follows(version,previous) {
+    if (own(version,'previousVersionId')) return version.previousVersionId===(previous?.id??null);
+    return !previous||(!own(previous,'previousVersionId')&&version.createdAt>=previous.createdAt);
+  }
   function validate(doc) {
     if (!plain(doc)||doc.schemaVersion!==1||!Array.isArray(doc.theses)||!Array.isArray(doc.drafts)||
       !unique(doc.theses,t=>t?.id)||!unique(doc.theses,t=>t?.security&&securityKey(t.security))||!unique(doc.drafts,d=>d?.id)) throw Error('Format de sauvegarde des convictions inconnu.');
@@ -136,7 +142,7 @@
       !doc.references.every(r=>validStamp(r)&&validSecurity(r.security)&&str(r.raw,60)&&currency(r.currency))) throw Error('Cours de référence personnel invalide.');
     for (const t of doc.theses) {
       if (!validStamp(t)||!validSecurity(t.security)||!Array.isArray(t.versions)||!t.versions.length||!unique(t.versions,v=>v?.id)||
-        !t.versions.every((v,i)=>validVersion(v,t.security)&&(!i||v.createdAt>=t.versions[i-1].createdAt))||
+        !t.versions.every((v,i)=>validVersion(v,t.security)&&follows(v,t.versions[i-1]))||
         !validFinancial(t.latest)||!sameSecurity(t.security,t.latest.security)) throw Error('Thèse ou historique invalide. Les données locales sont protégées.');
     }
     for (const d of doc.drafts) if (!validStamp(d)||!validSecurity(d.security)||!(d.baseVersion===null||id(d.baseVersion))||
@@ -164,8 +170,8 @@
       const old=last?.content.rules.find(r=>r.id===rule.id&&r.metric===rule.metric&&r.kind===rule.kind);
       rule.baseline=old?.baseline||{value:rule.kind==='financial'?valueOrNull(financial.values[rule.metric]):null,periodEnd:financial.periodEnd,at};
     }
-    const version={...stamp(at),content,financial:structuredClone(financial),valuation:structuredClone(draft.valuation)};
-    const thesis={...(previous||stamp(at)),updatedAt:at,security:structuredClone(draft.security),versions:[...(previous?.versions||[]),version],latest:structuredClone(financial)};
+    const version={...stamp(at),previousVersionId:last?.id??null,content,financial:structuredClone(financial),valuation:structuredClone(draft.valuation)};
+    const thesis={...(previous||stamp(at)),updatedAt:Math.max(at,previous?.updatedAt??0),security:structuredClone(draft.security),versions:[...(previous?.versions||[]),version],latest:structuredClone(financial)};
     const next={...doc,theses:[...doc.theses.filter(t=>t.id!==thesis.id),thesis],drafts:doc.drafts.filter(d=>d.id!==draft.id)};
     return validate(next);
   }

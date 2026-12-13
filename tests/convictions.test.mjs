@@ -76,6 +76,29 @@ test('instantanés indépendants du formulaire, des données ultérieures et de 
   assert.equal(revised.theses[0].versions[0].content.strategy.safety,.2);assert.equal(revised.theses[0].versions[1].content.rules[0].baseline.value,.13);
   assert.deepEqual(revised.theses[0].versions[0],first);assert.throws(()=>C.saveVersion(revised,next,fresh,at+day),/révision/);
 });
+test('révision après restauration sur un appareil légèrement en retard',()=>{
+  const {doc}=example(),previous=structuredClone(doc.theses[0].versions[0]),earlier=at-15000;
+  const draft=C.newDraft(sec,doc.theses[0],null,.2,earlier);
+  draft.content.rules=[{...C.makeRule(earlier),kind:'manual',note:'Vérification après import'}];
+  const next=C.saveVersion(doc,draft,annual(),earlier),versions=next.theses[0].versions;
+  assert.equal(versions.length,2);
+  assert.deepEqual(versions[0],previous);
+  assert.equal(versions[1].createdAt,earlier);
+  assert.equal(versions[1].previousVersionId,previous.id);
+  assert.deepEqual(C.tally(versions[1].content.rules,annual(),earlier),{met:0,evaluated:0,unknown:1});
+  assert.equal(C.validate(JSON.parse(JSON.stringify(next))).theses[0].versions[1].content.rules[0].note,'Vérification après import');
+  const reordered=structuredClone(next);reordered.theses[0].versions.reverse();
+  assert.throws(()=>C.validate(reordered),/historique/);
+});
+test('les anciennes révisions sans lien restent lisibles et contrôlées',()=>{
+  const {doc}=example(),previous=doc.theses[0].versions[0];
+  delete previous.previousVersionId;
+  assert.equal(C.validate(doc),doc);
+  const old=structuredClone(previous);
+  old.id='older-version';old.createdAt=at-5000;
+  doc.theses[0].versions.push(old);
+  assert.throws(()=>C.validate(doc),/historique/);
+});
 test('relecture de catalogue partiel et données arrivées hors ordre',()=>{
   const {doc}=example(),partial=C.financialSnapshot(sec,row,null,at+1);
   assert.equal(C.updateLatest(doc,partial),doc);

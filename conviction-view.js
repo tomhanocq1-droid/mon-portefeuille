@@ -32,7 +32,7 @@
   async function setReference(sec,raw,currency) {
     return change(d=>{
       const prev=d.references.find(r=>C.sameSecurity(r.security,sec)), refs=d.references.filter(r=>!C.sameSecurity(r.security,sec));
-      if(raw!==null) refs.push({...prev||C.stamp(Date.now()),updatedAt:Date.now(),security:sec,raw,currency});
+      if(raw!==null) refs.push({...prev||C.stamp(Date.now()),updatedAt:Math.max(Date.now(),prev?.updatedAt??0),security:sec,raw,currency});
       return {...d,references:refs};
     });
   }
@@ -184,7 +184,7 @@
       if(field==='metric'||field==='kind'){r.baseline=null;r.threshold=null;r.upper=null;}
       const n=num(el.value);
       r[field]=['threshold','upper'].includes(field)?(n===null?null:C.metrics[r.metric][2]==='%'?n/100:n):el.value;
-      r.updatedAt=Date.now();redraw=['metric','kind','op'].includes(field);
+      r.updatedAt=Math.max(Date.now(),r.updatedAt);redraw=['metric','kind','op'].includes(field);
     } else if(C.fields.includes(el.name)||['horizon','status'].includes(el.name))c[el.name]=el.value;
     else if(el.name==='confidence'||el.name==='target')c[el.name]=num(el.value);
     else if(el.name==='safety'){const n=num(el.value);c.safety=n===null?null:n/100;}
@@ -223,6 +223,7 @@
   function revisionDifference(previous,v) {
     if(!previous)return '<small>Version initiale de la thèse.</small>';
     const a=previous.content,b=v.content,lines=[];
+    if(v.createdAt<previous.createdAt)lines.push('L’heure de cet appareil précède celle de la version précédente. Les versions suivent l’ordre des enregistrements.');
     const settings={...C.notes,horizon:'Horizon',status:'Statut',confidence:'Conviction personnelle',target:'Prix cible',safety:'Marge de sécurité',strategy:'Stratégie'};
     const show=(k,x)=>x==null||x===''?'Non renseigné':k==='strategy'?x.name:k==='status'?C.statuses[x]:k==='safety'?val(x):String(x);
     for(const [k,label] of Object.entries(settings))if(JSON.stringify(a[k])!==JSON.stringify(b[k]))lines.push(label+' · '+show(k,a[k])+' → '+show(k,b[k]));

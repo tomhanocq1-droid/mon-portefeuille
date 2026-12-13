@@ -14,10 +14,10 @@ const price=V.dcf(input).perShare;
 let cik=12345,currentEnd='2025-12-31',fcfGrowth=.13,offline=false,marketCalls=0,passed=0;
 const errors=[],checks=(ok,label)=>{assert.ok(ok,label);passed++;console.log('PASS V6 '+label);};
 const row=()=>({symbol:'SYN',name:'Entreprise de démonstration',exchange:'Nasdaq',cik,version:3,status:'ready',updatedAt:currentEnd==='2025-12-31'?'2026-02-01':'2026-12-02',attemptedAt:'2026-12-02',periodEnd:currentEnd,currency:'USD',values:[metrics[0],fcfGrowth,...metrics.slice(2)]});
-async function prepare(ctx) {
+async function prepare(ctx,clockOffset=0) {
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));
   page.on('dialog',d=>d.accept());
-  await page.clock.install({time:new Date(now)});
+  await page.clock.install({time:new Date(now+clockOffset)});
   await page.addInitScript(seed=>{if(localStorage.getItem('mp-v1')===null)localStorage.setItem('mp-v1',JSON.stringify(seed));},seed);
   await ctx.route(/^https:\/\//,r=>{if(r.request().url().includes('twelvedata.com'))marketCalls++;return r.abort();});
   await ctx.route('**/data/sec/index.json',r=>offline?r.abort():r.fulfill({json:{version:3,companies:[row()],generatedAt:'2026-12-02',total:1,processed:1}}));
@@ -111,7 +111,7 @@ try {
   await go(p,'home');await p.locator('[data-tab=settings]').click();
   const downloaded=p.waitForEvent('download');await p.locator('#backup').click();const exported=JSON.parse(await readFile(await (await downloaded).path(),'utf8'));
   checks(exported.convictionBackup.convictions.theses[0].versions.length===3&&!!exported.convictionBackup.analysis?.companies.SYN&&!JSON.stringify(exported).includes('TEST_CALENDAR_PLACEHOLDER'),'export complet des versions et brouillons DCF sans clés API');
-  const ctx2=await browser.newContext(device),q=await prepare(ctx2);await q.goto(origin);await q.locator('[data-tab=settings]').click();
+  const ctx2=await browser.newContext(device),q=await prepare(ctx2,-15000);await q.goto(origin);await q.locator('[data-tab=settings]').click();
   await q.locator('#restore').setInputFiles({name:'demo-v6.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});
   await q.waitForFunction(()=>JSON.parse(localStorage.getItem('mp-convictions-v6')||'null')?.theses.length===1);
   checks(JSON.stringify((await raw(q)).theses[0].versions)===JSON.stringify(exported.convictionBackup.convictions.theses[0].versions),'restauration sur un appareil vierge avec historique identique');
@@ -131,7 +131,11 @@ try {
   checks((await q.locator('#thesis-body').innerText()).includes('Révision personnelle'),'conviction consultable en cas de panne du réseau');
   await q.locator('#review-thesis').click();await q.locator('[data-thesis-step="1"]').first().click();
   await q.locator('.thesis-rule').first().locator('[data-rule-remove]').click();
-  await q.locator('#thesis-save').click();await q.locator('#review-thesis').waitFor();
+  await q.locator('#thesis-save').click();
+  await q.waitForFunction(()=>!!document.getElementById('review-thesis')||!document.getElementById('thesis-save')?.disabled);
+  assert.ok(await q.locator('#review-thesis').isVisible(),await q.locator('#thesis-message').textContent());
+  const versions=(await raw(q)).theses[0].versions;
+  checks(versions.length===4&&versions[3].previousVersionId===versions[2].id&&versions[3].createdAt<versions[2].createdAt&&JSON.stringify(versions.slice(0,3))===JSON.stringify(saved.theses[0].versions),'révision hors ligne après restauration avec une horloge en retard, sans modifier les versions précédentes');
   const qualitative=await q.locator('#thesis-body').innerText();
   checks(qualitative.includes('Aucune hypothèse évaluable · 1 à vérifier')&&!qualitative.includes('0 / 0'),'aucun faux score pour une hypothèse exclusivement qualitative avec condition de réexamen');
   checks(marketCalls===0,'aucun appel Twelve Data pour créer, suivre ou restaurer une thèse et inverser un DCF manuel');
