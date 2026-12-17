@@ -1,4 +1,6 @@
-# Mon Portefeuille · V6.0
+# Mon Portefeuille · V6.1
+
+Dans **Radar**, retrouve les changements de tes hypothèses, les seuils de valorisation franchis et les publications connues. [Comprendre le Radar et ses limites](docs/RADAR-V6.1.md)
 
 Dans **Explorer**, ouvre une entreprise et touche **Créer ma thèse** pour noter pourquoi tu la suis. L’espace **Convictions** réunit tes thèses et tes favoris. Chaque révision conserve les chiffres et les hypothèses que tu connaissais à cette date. Dans **Valorisation**, le DCF inversé indique la croissance des flux nécessaire pour retrouver le cours choisi.
 

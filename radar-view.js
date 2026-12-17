@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const R=MPRadar,C=MPConvictions,P=MPPrivate;
-  let data=R.empty(),filter='recent',limit=15,loading=false,error='',notice='',timer=null;
+  let data=R.empty(),filter='recent',limit=15,loading=false,error='',notice='',timer=null,catalogAt=0;
   const labels={held:'En portefeuille',follow:'Suivi',strategy:'Quality Growth'};
   const filters={recent:'Changements récents',unread:'Événements non lus',history:'Historique',hidden:'Événements masqués',
     opportunity:'À étudier',review:'À revoir',calendar:'Résultats à venir'};
@@ -21,7 +21,7 @@
   function collect(existing,now){
     const positions=new Set(portfolioSymbols()),follow=new Set(watchSymbols()),personal=P.read(),analysis=P.readAnalysis()||P.emptyAnalysis();
     const theses=new Map(personal.theses.filter(t=>!['closed','archived'].includes(t.versions.at(-1).content.status)).map(t=>[key(t.security),t]));
-    const prices=new Map(),dates=new Map(),today=MP.localISO(new Date(now));
+    const dates=new Map(),today=MP.localISO(new Date(now));
     for(const event of mergedEvents('all')){
       if(event.date>=today&&!dates.has(event.symbol))dates.set(event.symbol,{date:event.date,status:event.status,source:event.source,hour:event.hour||''});
     }
@@ -44,7 +44,8 @@
       const boundElsewhere=personal.theses.some(x=>x.security.symbol===symbol&&!C.sameSecurity(x.security,sec))&&!t;
       if(changed||boundElsewhere)continue;
       const saved=analysis.companies[symbol]?.scenarios?.central;
-      const central=saved??version?.valuation?.scenarios.central;
+      const attached=version?.valuation?.scenarios.central;
+      const central=saved?.confirmed?saved:attached?.confirmed?attached:saved;
       const tracked=positions.has(symbol)||follow.has(symbol)||!!t||!!saved?.confirmed;
       if(!tracked&&row.score<5&&!last.has(symbol)&&open?.row.symbol!==symbol)continue;
       const scope=positions.has(symbol)?'held':tracked?'follow':'strategy';
@@ -52,9 +53,8 @@
       let financial=C.financialSnapshot(sec,row,detail,now);
       if(t&&!financial.hasDetail&&t.latest.hasDetail&&financial.periodEnd===t.latest.periodEnd&&
         financial.methodVersion===t.latest.methodVersion&&financial.currency===t.latest.currency&&financial.sourceAt===t.latest.sourceAt)financial=t.latest;
-      if(tracked)prices.set(symbol,MPMarket.peek(symbol));
       items.push({security:sec,financial,split:!!(row.splitAfterPeriod||row.shareBasisRisk||detail?.splitAfterPeriod||detail?.shareBasisRisk),
-        version,thesisId:t?.id,scope,central,threshold:analysis.threshold,quote:prices.get(symbol),
+        version,thesisId:t?.id,scope,central,threshold:analysis.threshold,quote:tracked?MPMarket.peek(symbol):null,
         earnings:tracked?dates.get(symbol):null});
     }
     return items;
@@ -95,15 +95,18 @@
       [e.fromAt,e.toAt].filter(Boolean).map(seenDate).join(' → ');
     const canReview=e.thesisId&&window.MPConvictionUI?.has(e.security);
     const dateOnly=e.type==='earnings';
-    const text=dateOnly?'Publication prévue le '+date(e.to)+'. '+e.text:e.text;
+    const archivedDate=dateOnly&&(e.to<MP.localISO()||!data.baselines.some(b=>C.sameSecurity(b.security,e.security)&&b.earnings?.date===e.to));
+    const title=archivedDate?'Ancienne date de résultats':R.names[e.type];
+    const text=dateOnly?(archivedDate?'Date annoncée à l’époque · ':'Publication prévue le ')+date(e.to)+'. '+e.text:e.text;
     return '<div class="radar-event" data-kind="'+esc(e.group)+'" data-event="'+id+'">'+
-      '<div class="radar-title"><h3>'+(unread?'<i aria-label="Non lu"></i>':'')+esc(R.names[e.type])+'</h3></div>'+
+      '<div class="radar-title"><h3>'+(unread?'<i aria-label="Non lu"></i>':'')+esc(title)+'</h3></div>'+
       (dateOnly?'':'<div class="radar-change"><span>'+esc(value(e.from))+'</span><span aria-hidden="true">→</span><strong>'+esc(value(e.to))+'</strong></div>')+
       '<p>'+esc(text)+'</p>'+(dateOnly?'':'<small class="radar-threshold">'+esc(e.threshold)+'</small>')+
       '<details><summary>Détails et source</summary><small>'+esc(e.source)+'</small><small>'+esc(dated)+'</small>'+
       '<small>Détecté le '+esc(seenDate(e.createdAt))+'</small><small>'+esc(e.strategy)+' · XNAS · CIK '+e.security.cik+'</small>'+
       (e.quality!==null?'<small>Qualité au relevé · '+e.quality+'/6</small>':'')+
       (dateOnly&&e.from&&e.from!==e.to?'<small>Date précédente · '+esc(date(e.from))+'</small>':'')+
+      (canReview&&connected(e.security)?'<button class="text-button" data-radar-action="open">Ouvrir la fiche</button>':'')+
       '<button class="text-button" data-radar-action="'+(hidden?'read':'hidden')+'">'+(hidden?'Réafficher':'Masquer')+'</button></details>'+
       (!hidden?'<div class="radar-actions">'+
         (canReview?'<button data-radar-action="review" class="secondary">Réexaminer ma thèse</button>':
@@ -196,9 +199,12 @@
   });
   function resume(){
     if(document.hidden)return;
-    if(!secData&&(activePage==='radar'||watchSymbols().size||data.baselines.length))refresh();
+    let relevant=activePage==='radar'||watchSymbols().size||data.baselines.length;
+    if(!relevant&&!secData)try{relevant=Object.keys(P.readAnalysis()?.companies||{}).length>0;}catch{ /* The protected store reports its own error. */ }
+    if(relevant&&(!secData||Date.now()-catalogAt>6*3600000))refresh();
     else if(secData)schedule();
   }
+  document.addEventListener('mp-catalog',()=>{catalogAt=Date.now();});
   document.addEventListener('mp-tab',e=>{if(e.detail==='radar'){draw();resume();}});
   for(const name of ['mp-catalog','mp-company-open','mp-analysis','mp-thesis-saved','mp-watch','mp-portfolio','mp-calendar']){
     document.addEventListener(name,()=>{if(secData)schedule();else if(name==='mp-watch'||name==='mp-portfolio')resume();});

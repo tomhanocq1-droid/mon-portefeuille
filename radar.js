@@ -75,7 +75,9 @@
   function observe(input,prior,now){
     const {security:sec,scope,quote:q,version:v}=input;
     const financial=accounts(input,prior?.financial||null,now);
-    const detail=financial?.hasDetail?financial:prior?.detail||null;
+    const lastDetail=prior?.detail;
+    const detail=financial?.hasDetail?financial:lastDetail&&financial&&sameBasis(lastDetail,financial)&&
+      financial.split===lastDetail.split&&(lastDetail.periodEnd===financial.periodEnd||consecutive(lastDetail,financial))?lastDetail:null;
     const a=input.central, reviewedAt=a?.confirmed&&stamp(a.reviewedAt)&&a.reviewedAt<=now?a.reviewedAt:null;
     const expired=!!reviewedAt&&now-reviewedAt>90*DAY;
     let price=prior?.price||null;
@@ -157,6 +159,15 @@
           emit(k==='marginAverage'?'margin':'growth','review',x,y,unit,'Recul ≥ 3 points',label+' · '+C.metrics[k][1]+'.',{metric:k});
       });
     }
+    // Financial detail can arrive after the catalogue. Keep its own prior observation.
+    const d0=before.detail,d1=after.detail;
+    if(d0&&d1&&d1.periodEnd===b.periodEnd&&consecutive(d0,d1)&&sameBasis(d0,d1)&&d0.split===d1.split&&!oldAccounts(d0,before.at)){
+      for(const k of ['operatingMargin','fcfMargin']){
+        const x=d0.values[k],y=d1.values[k];
+        if(number(x)&&number(y)&&x-y>=.03-1e-12)emit('margin','review',x,y,'%','Recul ≥ 3 points',
+          C.metrics[k][0]+' · exercice annuel.',{metric:k,fromPeriod:d0.periodEnd,fromAt:d0.sourceAt});
+      }
+    }
     if(!version||before.version!==after.version)return;
     for(const rule of version.content.rules){
       if(rule.kind!=='financial')continue;
@@ -211,7 +222,7 @@
       if(date&&days!==null&&days>=0&&days<=WINDOW){
         const status=date.status==='confirmed'?'Date confirmée par ta source':date.status==='estimated'?'Date estimée':'Confirmation non fournie';
         const hour={bmo:'avant ouverture US',amc:'après clôture US',dmh:'pendant la séance US'}[date.hour]||'horaire inconnu';
-        emit('earnings','calendar',before?.earnings?.date||null,date.date,'date','Dans les 30 prochains jours',status+' · '+hour+'.',
+        emit('earnings','calendar',before?.earnings?.date===date.date?null:before?.earnings?.date||null,date.date,'date','Dans les 30 prochains jours',status+' · '+hour+'.',
           {stamp:date.date,source:date.source,fromPeriod:null,toPeriod:null,fromAt:before?.at||null,toAt:now});
       }
     }

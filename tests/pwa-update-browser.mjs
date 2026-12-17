@@ -7,7 +7,7 @@ const root=resolve(import.meta.dirname,'..');
 const html=await readFile(resolve(root,'index.html'),'utf8');
 const {version}=JSON.parse(await readFile(resolve(root,'package.json'),'utf8'));
 const cacheName='portefeuille-v'+version.replaceAll('.','-'), versionTag='>v'+version+'</span>';
-let deployment='legacy';
+let deployment='legacy',catalogOnline=false;
 // Reproduce the deployed V4 cache-first policy, including its query bypass.
 const legacyWorker=`const CACHE='portefeuille-v4-valuation';
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./company.js'])).then(()=>self.skipWaiting())));
@@ -15,6 +15,12 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).search)return;e.respondWith(caches.open(CACHE).then(async c=>(await c.match(e.request))||fetch(e.request)))})`;
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');let file=u.pathname.replace(/^\/mon-portefeuille\//,'')||'index.html';if(file.includes('..'))throw Error('path');
+ // The Radar requests the index on startup. A new valid response would legitimately replace the
+ // migration marker. Exercise the outage, network recovery and offline reuse as separate steps.
+ if(file==='data/sec/index.json'){
+   res.writeHead(catalogOnline?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+   res.end(JSON.stringify(catalogOnline?{version:2,companies:[],marker:'reconnected'}:{error:'offline'}));return;
+ }
  let body=file==='index.html'?html:file==='sw.js'&&deployment==='legacy'?legacyWorker:await readFile(resolve(root,file));
  if(file==='index.html'&&deployment==='legacy')body=String(body).replaceAll('?v='+version,'').replace(/<script src="boot\.js">\s*<\/script>/,'').replace('v'+version,'v4.0.0');
  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml'})[extname(file)]||'text/plain','Cache-Control':'no-store'});res.end(body);
@@ -41,11 +47,20 @@ try{
  check((await page.locator('.device-tag').textContent())==='v'+version,'nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='migration-test'}),'catalogue SEC mis en cache préservé pendant la mise à jour');
+ await page.waitForFunction(()=>typeof secData!=='undefined'&&secData?.marker==='migration-test');
+ check(await page.evaluate(()=>secData.marker==='migration-test'),'le Radar relit le catalogue migré pendant une panne SEC');
+ catalogOnline=true;
+ await page.locator('nav [data-tab="radar"]').click();
+ await page.locator('#radar-refresh').click();
+ await page.waitForFunction(()=>secData?.marker==='reconnected');
+ check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='reconnected'}),'nouveau catalogue enregistré après rétablissement du réseau');
  const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
  check(['radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();
+ await page.waitForFunction(()=>typeof secData!=='undefined'&&secData?.marker==='reconnected');
+ check(await page.evaluate(()=>!!window.MPRadarView&&secData.marker==='reconnected'),'Radar hors ligne et dernière version du catalogue retrouvés');
  check(await page.locator('#research-query').isVisible(),'après mise à jour : navigation hors ligne fonctionnelle');
  await context.close();
  if(engine==='webkit')await new Promise(r=>server.listen(0,'127.0.0.1',r));

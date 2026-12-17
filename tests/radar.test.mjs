@@ -104,6 +104,19 @@ test('Radar · hypothèse qualitative jamais validée et détail SEC arrivant en
   const d=next(b,{version:v,financial:fresh});
   assert.equal(d.events.filter(e=>e.type==='assumption').length,1);assert.equal(find(d,'assumption').from,.25);
 });
+test('Radar · baisse de marge annuelle en points et absence de doublons',()=>{
+  const a=metrics(),b=metrics(true,prices);a.hasDetail=b.hasDetail=true;
+  a.values.operatingMargin=.25;b.values.operatingMargin=.22;
+  a.values.fcfMargin=.12;b.values.fcfMargin=.11;
+  const d=next(first({financial:a}),{financial:b});
+  assert.equal(d.events.filter(e=>e.type==='margin').length,1);
+  assert.equal(find(d,'margin').from,.25);
+  assert.deepEqual(next(d,{financial:b}).events,d.events);
+});
+test('Radar · deux cours frais à une semaine d’intervalle conservent leurs dates',()=>{
+  const d=next(first({quote:quote(130)}),{quote:quote(95,at+7*day)},at+7*day);
+  const e=find(d,'target');assert.equal(e.fromAt,at);assert.equal(e.toAt,at+7*day);
+});
 test('Radar · rappels de fraîcheur seulement au passage des bornes',()=>{
   const a=first(),b=next(a,{},at+120*day),c=next(b,{},at+122*day);
   assert.ok(find(b,'stale'));assert.ok(find(b,'dcf'));assert.deepEqual(c.events,b.events);
