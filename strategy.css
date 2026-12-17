@@ -29,6 +29,9 @@
 .strategy-history ol {font-size:14px;padding-left:22px}
 .strategy-history li {margin:10px 0}
 .strategy-help {margin:10px 0}
+#radar-strategy {max-width:100%;text-align:left;overflow-wrap:anywhere;padding:4px 0}
+.radar-company small {min-width:0;overflow-wrap:anywhere}
+#strategy-message.invalid {color:var(--red)}
 #strategy-message {color:var(--blue-text);margin:6px 0}
 .strategy-rule {background:var(--soft);padding:6px 12px;margin:10px 0}
 .strategy-rule summary,.strategy-history summary,.strategy-score summary,.strategy-model summary,.strategy-help summary {

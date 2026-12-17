@@ -70,18 +70,21 @@
   function paint(){
     const v=active(),mode=$('strategy-filter').value;
     $('strategy-filter').disabled=!!issue;
+    $('radar-strategy').hidden=!!issue||v.id==='quality-growth';
+    $('radar-strategy').textContent='Sélection · '+label(v)+' ›';
     $('active-strategy').textContent=issue?'Indisponible':label(v);
     $('settings-strategy-label').textContent=issue||'Active · '+label(v);
     const hint=mode==='match'?'Toutes les obligations doivent être vérifiées. Sans obligation, tous les critères doivent être validés.':
       mode==='rank'?'Note pondérée sur le total, données manquantes incluses.':'';
-    $('strategy-hint').textContent=issue||[hint,v.id!=='quality-growth'?'Les filtres /6 et /7 restent ceux de Quality Growth.':''].filter(Boolean).join(' ');
+    const dividends=v.criteria.some(r=>['dividendGrowth','dividendYield','payout','coverage','dividendChange'].includes(r.metric));
+    $('strategy-hint').textContent=issue||[hint,dividends?'Dividendes disponibles selon les publications SEC et la collecte en cours.':'',v.id!=='quality-growth'?'Les filtres /6 et /7 restent ceux de Quality Growth.':''].filter(Boolean).join(' ');
     $('strategy-hint').hidden=!$('strategy-hint').textContent;
   }
   function refresh(){
     paint();screenLimit=50;drawResearch();document.dispatchEvent(new Event('mp-strategy'));
   }
   function showList(notice=''){
-    draft=null;
+    draft=null;message.classList.remove('invalid');
     $('strategy-title').textContent='Mes stratégies';
     message.textContent=issue||notice;
     if(issue){body.replaceChildren();return;}
@@ -155,6 +158,7 @@
       db=await P.locked(()=>P.mutateStrategies(fn));issue='';$('strategy-filter').value='all';
       refresh();showList('Stratégie active · '+label(active()));
     }catch(error){
+      message.classList.add('invalid');
       message.textContent=error.name==='QuotaExceededError'?'Stockage plein. Ta saisie reste ouverte.':safeError(error);
       message.scrollIntoView({block:'nearest'});
     }finally{busy=false;body.inert=false;}

@@ -11,7 +11,7 @@
 
 ## Entreprises et données
 
-Les positions ouvertes, les favoris Nasdaq, les thèses actives et les scénarios personnels confirmés sont prioritaires. Le catalogue fournit aussi une sélection Quality Growth à 5/6 et 6/6 avec six indicateurs disponibles. Une entreprise déjà retenue est comparée lorsqu’elle sort de ce groupe. La consultation d’une fiche déclenche une vérification. La première observation d’une nouvelle société ne permet pas de reconstituer des franchissements antérieurs.
+Les positions ouvertes, les favoris Nasdaq, les thèses actives et les scénarios personnels confirmés sont prioritaires. Avec Quality Growth, le catalogue fournit aussi une sélection à 5/6 et 6/6 avec six indicateurs disponibles. Depuis la [V6.2](STRATEGIES-V6.2.md), les autres stratégies suivent les entrées et sorties de leur sélection sur deux relevés complets de la même version. Une entreprise déjà retenue est comparée lorsqu’elle sort de ce groupe. La consultation d’une fiche déclenche une vérification. La première observation d’une nouvelle société ne permet pas de reconstituer des franchissements antérieurs.
 
 Le rapprochement repose sur la place XNAS, le symbole et l’identifiant CIK de la SEC. Un symbole absent du catalogue ou sans CIK exploitable ne produit pas de comparaison automatique. Les relevés d’émetteurs différents restent séparés. En cas de disparition ou de changement du CIK, la dernière référence personnelle est conservée et la comparaison est suspendue. La rubrique Mes références le signale. Les thèses clôturées et archivées conservent leurs révisions et ne déclenchent plus de surveillance personnelle. Une position toujours détenue ou une entreprise en favori reste suivie.
 

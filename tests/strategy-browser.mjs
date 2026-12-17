@@ -86,7 +86,9 @@ try{
   await click('#close-company');await p.waitForFunction(()=>!history.state?.mpDialog);
   await p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mp-radar-v61'))?.selection?.rows||{}).length===2);
   check(!(await data(p,'mp-radar-v61')).events.some(e=>e.strategyVersion),'la première observation ne crée aucune alerte de stratégie');
-  update=true;await tab(p,'radar');await click('#radar-refresh');
+  update=true;await tab(p,'radar');
+  check((await el('#radar-strategy').innerText()).includes('Croissance durable'),'méthode et version visibles dans le Radar');
+  await click('#radar-refresh');
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('mp-radar-v61')).events.some(e=>e.type==='selectionDown'));
   check((await data(p,'mp-radar-v61')).events.filter(e=>e.type==='selectionDown').length===1,'sortie de la sélection détectée une fois sur nouveaux comptes');
   await tab(p,'screener');await click('#explore-strategy');await click('[data-edit="'+id+'"]');

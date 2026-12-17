@@ -108,7 +108,7 @@
     if(t&&!attach){detail(t);return;}
     const saved=[...[...retained.values()].map(x=>x.draft),...doc.drafts].find(d=>C.sameSecurity(d.security,sec)),valuation=MPReverseView.capture(ctx);
     const draft=saved?structuredClone(saved):C.newDraft(sec,t,valuation,ctx.threshold);
-    if(!saved&&!t&&window.MPStrategyUI)draft.content.strategy=structuredClone(MPStrategyUI.active());
+    if(!saved&&!t&&window.MPStrategyUI)draft.content.strategy=MPStrategies.snapshot(MPStrategyUI.active());
     start(draft);
     if(attach){editor.draft.valuation=valuation;editor.step=2;updateDraft();drawEditor();}
   }
@@ -198,7 +198,7 @@
     else if(el.name==='strategy'){
       const chosen=MPStrategyUI.list().find(s=>s.versionId===el.value);
       if(el.value==='none')c.strategy=null;
-      else if(chosen)c.strategy=structuredClone(chosen);
+      else if(chosen)c.strategy=MPStrategies.snapshot(chosen);
       else return;
     }
     else return;

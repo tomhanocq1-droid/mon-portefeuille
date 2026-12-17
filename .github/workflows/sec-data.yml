@@ -4,7 +4,7 @@ on:
     - cron: '23 5 * * *'
   workflow_dispatch:
   push:
-    branches: [codex/v4-valuation-company]
+    branches: [main, codex/v4-valuation-company]
     paths: ['scripts/sec-fundamentals.mjs', 'scripts/build-sec-data.mjs', 'tests/sec.test.mjs', '.github/workflows/sec-data.yml']
 permissions:
   contents: write
@@ -25,7 +25,8 @@ jobs:
       - name: Prétraiter un lot de titres publics
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-          SEC_BATCH_SIZE: '250'
+          # A small first batch after a collection change, then resume the usual daily quota.
+          SEC_BATCH_SIZE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '40' || '250' }}
         run: node scripts/build-sec-data.mjs
       - name: Enregistrer uniquement les données publiques
         run: |

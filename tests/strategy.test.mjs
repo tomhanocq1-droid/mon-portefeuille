@@ -107,6 +107,14 @@ test('Stratégies · modèle intact, versions successives et conflit entre deux 
   assert.equal(S.list(many).length,5);
   assert.throws(()=>S.save(db,{...record,name:'Value'}),/utilisé/);
 });
+test('Stratégies · dates de création et de révision, intégrité des modèles conservés',()=>{
+  const strategy=revise().strategies[0];
+  assert.equal(strategy.createdAt,now);assert.equal(strategy.updatedAt,now+day);
+  assert.throws(()=>S.validate({...db,strategies:[{...strategy,updatedAt:now}]}));
+  const copy=S.snapshot(quality,now);assert.equal(copy.createdAt,now);assert.ok(S.validSnapshot(copy));
+  assert.equal(S.validSnapshot({...copy,updatedAt:0}),false);
+  copy.criteria[0].threshold=.8;assert.equal(quality.criteria[0].threshold,.1);
+});
 test('Stratégies · aucun seuil vide, intervalle inversé, unité falsifiée ou identifiant inconnu',()=>{
   for(const broken of [{metric:'__proto__'},{threshold:NaN},{threshold:null},{op:'between',upper:0},{unit:'USD'},{period:'TTM'},{importance:'?'},{required:1}]){
     assert.throws(()=>S.save(db,{name:'Erreur',criteria:[{...rule,...broken}]}));

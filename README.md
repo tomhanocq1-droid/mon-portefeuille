@@ -1,4 +1,6 @@
-# Mon Portefeuille · V6.1
+# Mon Portefeuille · V6.2
+
+Dans **Explorer**, touche **Stratégie active** pour choisir Quality Growth, Value ou Dividendes, adapter un modèle ou créer tes propres critères. La fiche de chaque société détaille la note. Les nouvelles thèses conservent les règles qui ont guidé ton analyse. [Utiliser les stratégies](docs/STRATEGIES-V6.2.md)
 
 Dans **Radar**, retrouve les changements de tes hypothèses, les seuils de valorisation franchis et les publications connues. [Comprendre le Radar et ses limites](docs/RADAR-V6.1.md)
 
@@ -20,7 +22,7 @@ PWA personnelle en français, hébergée sur GitHub Pages. Aucun compte DEGIRO c
 
 ## Données SEC
 
-Le workflow **Données publiques SEC** traite jusqu’à 250 titres par jour. Un premier parcours d’environ 3 400 titres prend environ deux semaines à ce rythme ; les données non calculables restent signalées. Il parcourt d’abord les titres non traités, puis les données les plus anciennes après sept jours. La liste provient de Nasdaq Trader ; ETF, instruments de test, warrants, droits, unités, préférentielles et obligations sont exclus. Un titre sans rapprochement SEC reste visible comme indisponible.
+Le workflow **Données publiques SEC** traite jusqu’à 250 titres par collecte quotidienne. Lors de la publication d’une modification des scripts de collecte, un premier lot limité à 40 titres est traité sur la branche principale. Un premier parcours d’environ 3 400 titres prend environ deux semaines à ce rythme ; les données non calculables restent signalées. Il parcourt d’abord les titres non traités, puis les données les plus anciennes après sept jours. La liste provient de Nasdaq Trader ; ETF, instruments de test, warrants, droits, unités, préférentielles et obligations sont exclus. Un titre sans rapprochement SEC reste visible comme indisponible.
 
 Le rythme est inférieur à deux requêtes par seconde ; les refus 403/429 arrêtent la collecte sans publier de résultat incomplet. Les fichiers contiennent seulement des données financières d’entreprises et leur provenance. L’archive globale SEC est aussi disponible, mais son téléchargement complet quotidien serait disproportionné pour cette application ; les requêtes Company Facts par lots sont retenues.
 
@@ -44,6 +46,10 @@ npm run test:browser
 BROWSER_ENGINE=webkit npm run test:browser
 node tests/convictions-browser.mjs
 BROWSER_ENGINE=webkit node tests/convictions-browser.mjs
+node tests/radar-browser.mjs
+BROWSER_ENGINE=webkit node tests/radar-browser.mjs
+node tests/strategy-browser.mjs
+BROWSER_ENGINE=webkit node tests/strategy-browser.mjs
 npm run preview
 ```
 

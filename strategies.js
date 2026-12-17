@@ -36,6 +36,9 @@
   const empty=()=>({schemaVersion:1,active:builtin[0],strategies:[]});
   const list=(db,threshold)=>[...models(threshold),...db.strategies.map(g=>g.versions.at(-1))];
   const active=(db,threshold)=>list(db,threshold).find(v=>v.id===db.active);
+  function snapshot(v,at=Date.now()){
+    return structuredClone(builtin.includes(v.id)?{...v,createdAt:at,updatedAt:at}:v);
+  }
   function validRule(r){
     return object(r)&&own(metrics,r.metric)&&r.period===metrics[r.metric][1]&&r.unit===metrics[r.metric][2]&&
       own(ops,r.op)&&finite(r.threshold)&&(r.op==='between'?finite(r.upper)&&r.upper>=r.threshold:r.upper===null)&&
@@ -47,6 +50,7 @@
   function validSnapshot(v){
     if(!object(v)||!validName(v.name)||!validRules(v.criteria))return false;
     if(builtin.includes(v.id)){
+      if((v.createdAt!==undefined||v.updatedAt!==undefined)&&(!validTime(v.createdAt)||v.updatedAt!==v.createdAt))return false;
       if(v.id!=='dividends'&&!(finite(v.safety)&&v.safety>=0&&v.safety<1))return false;
       const template=models(v.safety).find(m=>m.id===v.id);
       return v.name===template.name&&v.version===1&&v.versionId===template.versionId&&JSON.stringify(v.criteria)===JSON.stringify(template.criteria);
@@ -59,6 +63,7 @@
     const ids=new Set(builtin);
     for(const g of db.strategies){
       if(!object(g)||!validId(g.id)||ids.has(g.id)||!Array.isArray(g.versions)||!g.versions.length||
+        !validTime(g.createdAt)||g.createdAt!==g.versions[0]?.createdAt||g.updatedAt!==g.versions.at(-1)?.updatedAt||
         !g.versions.every((v,i)=>validSnapshot(v)&&v.id===g.id&&v.version===i+1&&v.createdAt===g.versions[0].createdAt&&
           (!i||v.updatedAt>=g.versions[i-1].updatedAt)))throw Error('Historique de stratégie illisible.');
       ids.add(g.id);
@@ -76,7 +81,7 @@
     if(list(db).some(s=>s.id!==id&&s.name.toLocaleLowerCase('fr')===name.toLocaleLowerCase('fr')))throw Error('Ce nom est déjà utilisé.');
     const version=(last?.version||0)+1;
     const record={id,name,version,versionId:id+'-v'+version,createdAt:last?.createdAt??at,updatedAt:Math.max(at,last?.updatedAt||0),criteria:structuredClone(draft.criteria)};
-    const next={id,versions:[...(previous?.versions||[]),record]};
+    const next={id,createdAt:record.createdAt,updatedAt:record.updatedAt,versions:[...(previous?.versions||[]),record]};
     return validate({...db,active:id,strategies:previous?db.strategies.map(g=>g.id===id?next:g):[...db.strategies,next]});
   }
   // Catalogue and cached filings share the same conservative accounting definitions.
@@ -141,6 +146,6 @@
     return {rows,passed,failed,missing,requiredFailed,requiredMissing,required,known,total,points,possible,
       score:known?points/possible:null,match:required?!requiredFailed&&!requiredMissing:passed===total};
   }
-  const api={metrics,ops,rule,models,empty,list,active,validSnapshot,validate,save,annualIndicators,values,evaluate,compare,builtin};
+  const api={metrics,ops,rule,models,empty,list,active,snapshot,validSnapshot,validate,save,annualIndicators,values,evaluate,compare,builtin};
   if(node)module.exports=api;else root.MPStrategies=api;
 })(globalThis);
