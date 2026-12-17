@@ -33,16 +33,18 @@
     for(const row of prepared)if(row.known===6&&row.score>=5)symbols.add(row.symbol);
     const open=MPCompany.thesisContext();
     if(open)symbols.add(open.row.symbol);
-    const items=[];
+    const items=[],suspended=[];
     for(const symbol of symbols){
-      const row=companyIndex.get(symbol);
-      if(!row?.cik||!Number.isSafeInteger(Number(row.cik))||Number(row.cik)<=0)continue;
+      const row=companyIndex.get(symbol),previous=last.get(symbol);
       let sec;
-      try{sec=C.instrument(row);}catch{continue;}
-      const t=theses.get(key(sec)),version=t?.versions.at(-1);
-      const changed=last.has(symbol)&&!C.sameSecurity(last.get(symbol).security,sec);
-      const boundElsewhere=personal.theses.some(x=>x.security.symbol===symbol&&!C.sameSecurity(x.security,sec))&&!t;
-      if(changed||boundElsewhere)continue;
+      try{if(row?.cik)sec=C.instrument(row);}catch{ /* Unrecognised listing, keep its last reference. */ }
+      const t=sec&&theses.get(key(sec)),version=t?.versions.at(-1);
+      const changed=previous&&!C.sameSecurity(previous.security,sec);
+      const boundElsewhere=personal.theses.some(x=>x.security.symbol===symbol&&!C.sameSecurity(x.security,sec));
+      if(!sec?.cik||(!t&&(changed||boundElsewhere))){
+        if(previous&&previous.scope!=='strategy')suspended.push({...previous,earnings:null});
+        continue;
+      }
       const saved=analysis.companies[symbol]?.scenarios?.central;
       const attached=version?.valuation?.scenarios.central;
       const central=saved?.confirmed?saved:attached?.confirmed?attached:saved;
@@ -57,7 +59,7 @@
         version,thesisId:t?.id,scope,central,threshold:analysis.threshold,quote:tracked?MPMarket.peek(symbol):null,
         earnings:tracked?dates.get(symbol):null});
     }
-    return items;
+    return {items,suspended};
   }
   function schedule(){
     clearTimeout(timer);
@@ -68,7 +70,9 @@
     try{
       data=await P.locked(()=>P.mutateRadar(current=>{
         const at=Date.now();
-        return R.scan(current,collect(current,at),at);
+        const {items,suspended}=collect(current,at);
+        const next=R.scan(current,items,at);
+        return {...next,baselines:next.baselines.concat(suspended)};
       }));
       error='';
     }catch(e){problem(e);}
@@ -88,26 +92,36 @@
     if(!row)return false;
     try{return C.sameSecurity(sec,C.instrument(row));}catch{return false;}
   }
+  function observationDates(e){
+    if(e.fromPeriod&&e.toPeriod)return date(e.fromPeriod)+' → '+date(e.toPeriod);
+    if(e.fromAt&&e.toAt&&Math.floor(e.fromAt/60000)===Math.floor(e.toAt/60000)){
+      const clock=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      return date(MP.localISO(new Date(e.toAt)))+' · '+clock(e.fromAt)+' → '+clock(e.toAt);
+    }
+    return [e.fromAt,e.toAt].filter(Boolean).map(seenDate).join(' → ');
+  }
   function eventCard(e){
     const id=esc(e.id),hidden=e.state==='hidden',unread=e.state==='new';
     const value=x=>e.unit==='date'?date(x):R.format(x,e.unit);
-    const dated=e.fromPeriod&&e.toPeriod?date(e.fromPeriod)+' → '+date(e.toPeriod):
-      [e.fromAt,e.toAt].filter(Boolean).map(seenDate).join(' → ');
+    const dated=observationDates(e);
     const canReview=e.thesisId&&window.MPConvictionUI?.has(e.security);
     const dateOnly=e.type==='earnings';
-    const archivedDate=dateOnly&&(e.to<MP.localISO()||!data.baselines.some(b=>C.sameSecurity(b.security,e.security)&&b.earnings?.date===e.to));
+    const current=dateOnly&&data.baselines.find(b=>C.sameSecurity(b.security,e.security)&&b.earnings?.date===e.to)?.earnings;
+    const archivedDate=dateOnly&&(e.to<MP.localISO()||!current);
+    const liveDate=current&&!archivedDate&&filter!=='history';
     const title=archivedDate?'Ancienne date de résultats':R.names[e.type];
-    const text=dateOnly?(archivedDate?'Date annoncée à l’époque · ':'Publication prévue le ')+date(e.to)+'. '+e.text:e.text;
+    const explanation=liveDate?eventStatus(current)+' · '+eventTime(current)+'.':e.text;
+    const text=dateOnly?(archivedDate?'Date annoncée à l’époque · ':'Publication prévue le ')+date(e.to)+'. '+explanation:e.text;
     return '<div class="radar-event" data-kind="'+esc(e.group)+'" data-event="'+id+'">'+
       '<div class="radar-title"><h3>'+(unread?'<i aria-label="Non lu"></i>':'')+esc(title)+'</h3></div>'+
       (dateOnly?'':'<div class="radar-change"><span>'+esc(value(e.from))+'</span><span aria-hidden="true">→</span><strong>'+esc(value(e.to))+'</strong></div>')+
       '<p>'+esc(text)+'</p>'+(dateOnly?'':'<small class="radar-threshold">'+esc(e.threshold)+'</small>')+
-      '<details><summary>Détails et source</summary><small>'+esc(e.source)+'</small><small>'+esc(dated)+'</small>'+
+      '<details><summary>Détails et source</summary><small>'+esc(liveDate?current.source:e.source)+'</small><small>'+esc(dated)+'</small>'+
       '<small>Détecté le '+esc(seenDate(e.createdAt))+'</small><small>'+esc(e.strategy)+' · XNAS · CIK '+e.security.cik+'</small>'+
       (e.quality!==null?'<small>Qualité au relevé · '+e.quality+'/6</small>':'')+
       (dateOnly&&e.from&&e.from!==e.to?'<small>Date précédente · '+esc(date(e.from))+'</small>':'')+
-      (canReview&&connected(e.security)?'<button class="text-button" data-radar-action="open">Ouvrir la fiche</button>':'')+
-      '<button class="text-button" data-radar-action="'+(hidden?'read':'hidden')+'">'+(hidden?'Réafficher':'Masquer')+'</button></details>'+
+      '<div class="radar-actions">'+(canReview&&connected(e.security)?'<button class="text-button" data-radar-action="open">Ouvrir la fiche</button>':'')+
+      '<button class="text-button" data-radar-action="'+(hidden?'read':'hidden')+'">'+(hidden?'Réafficher':'Masquer')+'</button></div></details>'+
       (!hidden?'<div class="radar-actions">'+
         (canReview?'<button data-radar-action="review" class="secondary">Réexaminer ma thèse</button>':
         connected(e.security)?'<button data-radar-action="open" class="secondary">Voir la fiche</button>':'')+
@@ -129,7 +143,7 @@
       watched.map(b=>{
         const p=b.price,sec=b.security;
         const quote=p?R.format(p.value,p.currency)+' · '+seenDate(p.at):'Cours Nasdaq à charger dans la fiche';
-        const hints=[b.stale?'Comptes anciens':'',b.expired?'DCF à revoir':'',p&&!MPV.quoteUsable({price:p.value,currency:p.currency,at:p.at},p.currency)?'Dernier cours ancien':''].filter(Boolean);
+        const hints=[secData&&!connected(sec)?'Émetteur à vérifier · suivi suspendu':'',b.stale?'Comptes anciens':'',b.expired?'DCF à revoir':'',p&&!MPV.quoteUsable({price:p.value,currency:p.currency,at:p.at},p.currency)?'Dernier cours ancien':''].filter(Boolean);
         return '<div class="radar-ref"><div><strong>'+esc(sec.symbol)+'</strong> · '+labels[b.scope]+
           '<small>'+esc(quote)+'</small><small>Exercice · '+date(b.financial?.periodEnd)+'</small>'+
           (hints.length?'<small class="radar-warn">'+esc(hints.join(' · '))+'</small>':'')+'</div>'+

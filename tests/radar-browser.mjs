@@ -13,7 +13,8 @@ const time=Date.parse('2026-12-17T14:00:00Z'),device={viewport:{width:402,height
 const portfolio={trades:[{id:'SYN',uid:'demo',type:'buy',qty:1,amount:20,fee:0,date:'2026-02-01',name:'Position fictive'}],
   assets:{SYN:{symbol:'SYN',currency:'USD',price:70}},watch:['LAB'],key:'',fhKey:'',snapshots:[{t:time-200,value:70,gain:50}],
   manualEvents:[{id:'date-test',symbol:'LAB',date:'2026-12-22',status:'estimated',hour:'amc'}]};
-const row=(symbol,updated)=>({name:symbol==='SYN'?'Entreprise de démonstration':'Laboratoire fictif',symbol,cik:symbol==='SYN'?112233:990011,exchange:'Nasdaq',
+let newIssuer=false;
+const row=(symbol,updated)=>({name:symbol==='SYN'?'Entreprise de démonstration':'Laboratoire fictif',symbol,cik:symbol==='SYN'?(newIssuer?445566:112233):990011,exchange:'Nasdaq',
   currency:'USD',version:3,periodEnd:updated?'2026-09-30':'2025-09-30',updatedAt:updated?'2026-12-16':'2026-11-01',
   attemptedAt:'2026-12-16',status:'ready',values:updated&&symbol==='SYN'?[.15,.07,.17,2,0,.2]:[.15,.14,.17,2,0,.2]});
 const sec=C.instrument(row('SYN',false)),draft=C.newDraft(sec,null,null,.2,time-90000);
@@ -68,6 +69,8 @@ try{
   await p.locator('[data-radar-filter=opportunity]').click();
   check((await p.locator('#radar-feed').innerText()).includes('102 USD')&&(await p.locator('#radar-feed').innerText()).includes('110 USD'),'filtre des seuils et prix en devise native');
   await p.locator('.radar-event summary').first().click();await snap(p,'cible');
+  check((await p.locator('.radar-event details').first().textContent()).includes('14:59:10')&&(await p.locator('.radar-event details').first().textContent()).includes('14:59:59'),'deux cours de la même minute distingués à la seconde');
+  check(await p.locator('.radar-event details .radar-actions').first().evaluate(el=>el.lastElementChild.getBoundingClientRect().left-el.firstElementChild.getBoundingClientRect().right>=12),'actions pour ouvrir et masquer suffisamment espacées');
   check((await p.locator('#radar-feed').innerText()).includes('Twelve Data'),'provenance et horodatage accessibles');
   await p.locator('[data-radar-action=read]').first().click();
   await p.waitForFunction(()=>document.getElementById('radar-positive').textContent==='0');
@@ -104,6 +107,14 @@ try{
   await tab(q,'radar');offline=true;await q.locator('#radar-refresh').click();
   await q.locator('#radar-state').filter({hasText:'indisponible'}).waitFor();
   check(await q.locator('#radar-refresh').isEnabled()&&await q.locator('.radar-card').count()===2,'panne SEC signalée sans effacer le fil');
+  offline=false;newIssuer=true;
+  const previousReference=(await data(q)).baselines.find(b=>b.security.symbol==='SYN');
+  await q.locator('#radar-refresh').click();
+  await q.locator('#radar-references > summary').click();
+  await q.locator('.radar-warn').filter({hasText:'suivi suspendu'}).waitFor();
+  await q.locator('#radar-refresh').click();await q.waitForFunction(()=>!document.getElementById('radar-refresh').disabled);
+  const oldReference=(await data(q)).baselines.find(b=>b.security.symbol==='SYN');
+  check(oldReference.security.cik===112233&&oldReference.at===previousReference.at,'changement de CIK persistant, référence conservée et comparaison suspendue');
   check(providers.length===0,'aucun appel de cotation ou de calendrier supplémentaire');
   check(errors.length===0,'aucune exception JavaScript '+errors.join(', '));
   await second.close();await ctx.close();
