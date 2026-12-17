@@ -1,5 +1,5 @@
 /* Navigation and local display preferences. History stores view and selection identifiers on this device. */
-const pages = ['home', 'screener', 'favorites', 'calendar', 'transactions', 'settings'];
+const pages = ['home', 'screener', 'radar', 'favorites', 'calendar', 'transactions', 'settings'];
 const scrollPositions = new Map();
 let activePage = 'home', positionId = null, viewRevision = 0;
 const pageControl = name => document.querySelector('nav [data-tab="'+name+'"]');
@@ -126,6 +126,7 @@ window.addEventListener('popstate',e=>{
   for(const d of document.querySelectorAll('dialog[open]'))if(d.id!==state.mpDialog)d.close();
   if(activePage!==(state.mpPage||'home'))displayPage(state.mpPage||'home');
   if(state.mpDialog==='thesis-dialog')window.MPConvictionUI?.reopen(state.target);
+  if(state.mpDialog==='strategy-dialog')window.MPStrategyUI?.open();
   if(state.mpDialog==='position-dialog')openPosition(state.target);
   if(state.mpDialog==='refresh-dialog')openSheet('refresh-dialog');
   if(state.mpDialog==='filters-dialog'){fillFilters();openSheet('filters-dialog');}

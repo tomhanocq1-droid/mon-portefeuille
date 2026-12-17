@@ -23,8 +23,8 @@ try{
  await page.goto(url);
  const tab=name=>page.locator('nav [data-tab="'+name+'"]').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
- check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Convictions|Calendrier','quatre destinations principales');
- check(await page.locator('nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des quatre onglets lisibles');
+ check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Radar|Convictions|Calendrier','cinq destinations principales');
+ check(await page.locator('nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des cinq onglets lisibles');
  check(await page.locator('#value').innerText()==='110,00 €','valeur hors liquidités');
  await page.locator('[data-edit="AAA"]').click();await page.locator('#asset-form [name="price"]').fill('60');await page.locator('#asset-form button').click();
  check((await saved()).assets.AAA.price===60,'cours manuel enregistré');check((await saved()).snapshots.length===1,'saisie manuelle sans instantané inventé');
@@ -57,7 +57,7 @@ try{
  await tab('calendar');await page.locator('[data-cal-delete]').click();check((await saved()).manualEvents.length===0,'suppression de la date après confirmation');
  for(const size of [{width:320,height:680},{width:402,height:874},{width:874,height:402},{width:1024,height:900}]){
    await page.setViewportSize(size);
-   for(const name of ['home','screener','favorites','calendar']){
+   for(const name of ['home','screener','radar','favorites','calendar']){
      await tab(name);check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' sans débordement à '+size.width);
    }
  }

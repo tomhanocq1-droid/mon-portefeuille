@@ -77,6 +77,7 @@
     thesisButton.textContent=window.MPConvictionUI?.has(current.row)?'Consulter ma thèse':'Créer ma thèse';
     thesisButton.onclick=()=>window.MPConvictionUI.fromCompany(thesisContext(),false);
     $('company-heading').append(thesisButton);
+    if(window.MPStrategyUI)$('company-heading').insertAdjacentHTML('beforeend',MPStrategyUI.card(current.row,{...v,metrics:m},current.detail,q));
     $('close-company').onclick=()=>$('company-dialog').close();
     $('company-watch').onclick=()=>{toggleWatch(symbol);header();};
 }
@@ -224,7 +225,7 @@ function valuationCriterion(){
   }
   $('company-dialog').addEventListener('close',()=>{if($('company-dialog').open)return;serial++;current?.controller.abort();current=null;document.dispatchEvent(new Event('mp-analysis'));});
   $('valuation-threshold').value=state.threshold*100;
-  $('valuation-settings').onsubmit=e=>{e.preventDefault();const raw=$('valuation-threshold').value, threshold=raw.trim()===''?NaN:Number(raw)/100;if(!MPV.finite(threshold)||threshold<0||threshold>=1){$('valuation-settings-status').textContent='Choisis un seuil entre 0 % inclus et 100 % exclu.';return}try{write({...state,threshold});$('valuation-settings-status').textContent='Seuil enregistré.';drawResearch()}catch(e){$('valuation-settings-status').textContent=safeError(e)}};
+  $('valuation-settings').onsubmit=e=>{e.preventDefault();const raw=$('valuation-threshold').value, threshold=raw.trim()===''?NaN:Number(raw)/100;if(!MPV.finite(threshold)||threshold<0||threshold>=1){$('valuation-settings-status').textContent='Choisis un seuil entre 0 % inclus et 100 % exclu.';return}try{write({...state,threshold});document.dispatchEvent(new Event('mp-analysis'));$('valuation-settings-status').textContent='Seuil enregistré.';drawResearch()}catch(e){$('valuation-settings-status').textContent=safeError(e)}};
   $('dcf-export').onclick=()=>{const url=URL.createObjectURL(new Blob([storageIssue&&analysisOriginal?analysisOriginal:JSON.stringify({version:4,...state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='hypotheses-dcf.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   function thesisContext() {
     if(!current)return null;
@@ -244,6 +245,6 @@ function valuationCriterion(){
     state=MPPrivate.readAnalysis()||MPPrivate.emptyAnalysis();
     storageIssue='';$('valuation-threshold').value=state.threshold*100;
   }
-  window.MPCompany={open,summary,thesisContext,cachedFacts,loadThesisFacts,reloadPersonal,hasLocal:symbol=>Boolean(state.companies[symbol]||facts[symbol]||MPMarket.peek(symbol)),sector:symbol=>facts[symbol]?.sector||null};
+  window.MPCompany={open,summary,threshold:()=>state.threshold,thesisContext,cachedFacts,loadThesisFacts,reloadPersonal,hasLocal:symbol=>Boolean(state.companies[symbol]||facts[symbol]||MPMarket.peek(symbol)),sector:symbol=>facts[symbol]?.sector||null};
   drawResearch();
 })();

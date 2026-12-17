@@ -3,6 +3,7 @@
   'use strict';
   const C=typeof module==='object'?require('./core.js'):root.MP;
   const V=typeof module==='object'?require('./valuation.js'):root.MPV;
+  const S=typeof module==='object'?require('./strategies.js'):root.MPStrategies;
   const DAY=86400000;
   const metrics={
     revenueGrowth:['Croissance du chiffre d’affaires','CAGR 5 ans','%',0],
@@ -124,7 +125,7 @@
   function validContent(v,draft=false) {
     return plain(v)&&fields.every(k=>str(v[k]))&&str(v.horizon,200)&&own(statuses,v.status)&&
       (v.confidence===null||Number.isInteger(v.confidence)&&v.confidence>=1&&v.confidence<=5)&&
-      (v.strategy===null||v.strategy.id==='quality-growth'&&v.strategy.version===1&&v.strategy.versionId==='quality-growth-v1-'+String(v.strategy.safety)&&date(v.strategy.createdAt)&&v.strategy.updatedAt===v.strategy.createdAt&&finite(v.strategy.safety)&&v.strategy.safety>=0&&v.strategy.safety<1&&JSON.stringify(v.strategy.criteria)===JSON.stringify(strategy(v.strategy.safety).criteria))&&
+      (v.strategy===null||S.validSnapshot(v.strategy)||v.strategy?.id==='quality-growth'&&v.strategy.version===1&&v.strategy.versionId==='quality-growth-v1-'+String(v.strategy.safety)&&date(v.strategy.createdAt)&&v.strategy.updatedAt===v.strategy.createdAt&&finite(v.strategy.safety)&&v.strategy.safety>=0&&v.strategy.safety<1&&JSON.stringify(v.strategy.criteria)===JSON.stringify(strategy(v.strategy.safety).criteria))&&
       (v.target===null||finite(v.target)&&v.target>0)&&(v.safety===null||finite(v.safety)&&v.safety>=0&&v.safety<1)&&currency(v.currency)&&
       Array.isArray(v.rules)&&v.rules.length<=80&&unique(v.rules,r=>r?.id)&&v.rules.every(r=>validRule(r,draft));
   }

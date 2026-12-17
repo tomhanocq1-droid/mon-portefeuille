@@ -13,6 +13,7 @@ const tags = {
   debtCurrent: ['DebtCurrent'], debtNoncurrent: ['LongTermDebtNoncurrent'],
   shortDebt: ['ShortTermBorrowings'], currentLongDebt: ['LongTermDebtCurrent'],
   longDebt: ['LongTermDebt'], commercialPaper: ['CommercialPaper'],
+  dividendPerShare: ['CommonStockDividendsPerShareDeclared'], commonDividendsPaid: ['PaymentsOfDividendsCommonStock'],
   netIncome: ['NetIncomeLoss'], eps: ['EarningsPerShareDiluted'],
   depreciation: ['DepreciationDepletionAndAmortization'],
   tangibleDepreciation: ['Depreciation'], intangibleAmortization: ['AmortizationOfIntangibleAssets'],
@@ -64,7 +65,7 @@ export function normalizeCompany(payload, security, now = new Date()) {
   const annual = periods.map(period => {
     if (!period) return null;
     const inputs = {};
-    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, ['shares', 'outstanding'].includes(key) ? 'shares' : key === 'eps' ? 'USD/shares' : unit, period, ['revenue', 'cfo', 'capex', 'productiveCapex', 'intangibleCapex', 'ebit', 'shares', 'netIncome', 'eps', 'depreciation', 'tangibleDepreciation', 'intangibleAmortization'].includes(key));
+    for (const [key, names] of Object.entries(tags)) inputs[key] = pick(facts, names, ['shares', 'outstanding'].includes(key) ? 'shares' : ['eps','dividendPerShare'].includes(key) ? 'USD/shares' : unit, period, ['revenue', 'cfo', 'capex', 'productiveCapex', 'intangibleCapex', 'ebit', 'shares', 'netIncome', 'eps', 'dividendPerShare', 'commonDividendsPaid', 'depreciation', 'tangibleDepreciation', 'intangibleAmortization'].includes(key));
     const v = key => inputs[key]?.value ?? null;
     const capex = finite(v('capex')) ? v('capex') : finite(v('productiveCapex')) && finite(v('intangibleCapex')) && v('productiveCapex')>=v('intangibleCapex') ? v('productiveCapex')-v('intangibleCapex') : null;
     const fcf = finite(v('cfo')) && finite(capex) && capex >= 0 ? v('cfo') - capex : null;
@@ -83,7 +84,7 @@ export function normalizeCompany(payload, security, now = new Date()) {
     const netDebt = finite(debt) && finite(v('cash')) ? debt - v('cash') : null;
     const depreciation = finite(v('depreciation')) ? v('depreciation') : ['tangibleDepreciation','intangibleAmortization'].every(k=>finite(v(k))&&v(k)>=0) ? v('tangibleDepreciation')+v('intangibleAmortization') : null;
     const ebitda = finite(v('ebit')) && finite(depreciation) && depreciation >= 0 ? v('ebit') + depreciation : null;
-    return { ...period, revenue: v('revenue'), fcf, fcfExpanded, capex, fcfExpandedScope:fcfExpanded!==null?'CFO − investissements corporels et incorporels publiés':null, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), netIncome: v('netIncome'), eps: v('eps'), depreciation, equity: v('equity'), outstanding: v('outstanding'), preferredEquity: v('preferredEquity'), noncontrolling: v('noncontrolling'), ebitda, operatingMargin: ratio(v('ebit'), v('revenue')), netMargin: ratio(v('netIncome'), v('revenue')), roe: ratio(v('netIncome'), v('equity')), inputs };
+    return { ...period, revenue: v('revenue'), fcf, fcfExpanded, capex, fcfExpandedScope:fcfExpanded!==null?'CFO − investissements corporels et incorporels publiés':null, ebit: v('ebit'), capitalEmployed: ce, roce: ratio(v('ebit'), ce), debt, cash: v('cash'), netDebt, shares: v('shares'), margin: ratio(fcf, v('revenue')), netIncome: v('netIncome'), eps: v('eps'), dividendPerShare: v('dividendPerShare'), commonDividendsPaid: v('commonDividendsPaid'), depreciation, equity: v('equity'), outstanding: v('outstanding'), preferredEquity: v('preferredEquity'), noncontrolling: v('noncontrolling'), ebitda, operatingMargin: ratio(v('ebit'), v('revenue')), netMargin: ratio(v('netIncome'), v('revenue')), roe: ratio(v('netIncome'), v('equity')), inputs };
   });
   const a = annual[0], z = annual[5];
   const continuous = periods.slice(0, 6).every(Boolean) && periods.slice(1, 6).every((p, i) => Math.abs(days(periods[i].start, p.end) - 1) <= 7);

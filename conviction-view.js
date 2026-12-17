@@ -108,6 +108,7 @@
     if(t&&!attach){detail(t);return;}
     const saved=[...[...retained.values()].map(x=>x.draft),...doc.drafts].find(d=>C.sameSecurity(d.security,sec)),valuation=MPReverseView.capture(ctx);
     const draft=saved?structuredClone(saved):C.newDraft(sec,t,valuation,ctx.threshold);
+    if(!saved&&!t&&window.MPStrategyUI)draft.content.strategy=MPStrategies.snapshot(MPStrategyUI.active());
     start(draft);
     if(attach){editor.draft.valuation=valuation;editor.step=2;updateDraft();drawEditor();}
   }
@@ -122,9 +123,14 @@
   $('thesis-close').onclick=async()=>{await pending;cleanClose();};
   dialog.addEventListener('cancel',e=>{e.preventDefault();$('thesis-close').click();});
   dialog.addEventListener('close',()=>{if(!dialog.open){editor=null;reading=null;historyIndex=null;}});
+  function strategyOptions(v){
+    const choices=MPStrategyUI.list();
+    if(v&&!choices.some(s=>s.versionId===v.versionId))choices.unshift(v);
+    return options([...choices.map(s=>[s.versionId,MPStrategyUI.label(s)+(s===v?' · enregistrée':'')]),['none','Sans stratégie']],v?.versionId||'none');
+  }
   function notesPage(c) {
     const area=k=>'<label>'+C.notes[k]+'<textarea name="'+k+'" maxlength="8000" rows="'+(k==='summary'?3:2)+'">'+esc(c[k])+'</textarea></label>';
-    return area('summary')+'<div class="grid"><label>Statut<select name="status">'+options(Object.entries(C.statuses),c.status)+'</select></label><label>Conviction personnelle<select name="confidence">'+options([['','Non renseignée'],...[1,2,3,4,5].map(i=>[i,i+' / 5'])],c.confidence??'')+'</select></label></div><label>Horizon d’investissement<input name="horizon" maxlength="200" value="'+esc(c.horizon)+'" placeholder="Par exemple, cinq ans"></label><label>Stratégie associée<select name="strategy">'+options([['quality','Quality Growth'],['none','Sans stratégie']],c.strategy?'quality':'none')+'</select></label><details><summary>Approfondir ma thèse</summary>'+C.fields.filter(k=>k!=='summary').map(area).join('')+'<details><summary>Aide à la rédaction</summary><p>Qui paie pour le produit ? Quel avantage souhaites-tu vérifier dans le temps ? Quel fait observable te ferait changer d’avis ?</p></details></details>';
+    return area('summary')+'<div class="grid"><label>Statut<select name="status">'+options(Object.entries(C.statuses),c.status)+'</select></label><label>Conviction personnelle<select name="confidence">'+options([['','Non renseignée'],...[1,2,3,4,5].map(i=>[i,i+' / 5'])],c.confidence??'')+'</select></label></div><label>Horizon d’investissement<input name="horizon" maxlength="200" value="'+esc(c.horizon)+'" placeholder="Par exemple, cinq ans"></label><label>Stratégie associée<select name="strategy">'+strategyOptions(c.strategy)+'</select></label><details><summary>Approfondir ma thèse</summary>'+C.fields.filter(k=>k!=='summary').map(area).join('')+'<details><summary>Aide à la rédaction</summary><p>Qui paie pour le produit ? Quel avantage souhaites-tu vérifier dans le temps ? Quel fait observable te ferait changer d’avis ?</p></details></details>';
   }
   function ruleForm(r,index) {
     const manual=r.kind==='manual',unit=C.metrics[r.metric]?.[2]||'%';
@@ -171,6 +177,7 @@
         if(saved&&saved.updatedAt!==session.persistedAt)throw Error('Le brouillon a changé dans un autre onglet.');
         return C.saveVersion(d,draft,snapshot);
       });
+      document.dispatchEvent(new Event('mp-thesis-saved'));
       retained.delete(draft.id);if(editor===session){detail(thesisFor(draft.security));message('Version enregistrée sur cet appareil.');}
     } catch(e){if(editor===session){message(draftError(e));$('thesis-save').disabled=false;}}
   }
@@ -188,7 +195,12 @@
     } else if(C.fields.includes(el.name)||['horizon','status'].includes(el.name))c[el.name]=el.value;
     else if(el.name==='confidence'||el.name==='target')c[el.name]=num(el.value);
     else if(el.name==='safety'){const n=num(el.value);c.safety=n===null?null:n/100;}
-    else if(el.name==='strategy')c.strategy=el.value==='quality'?C.strategy(editor.draft.valuation?.threshold??.2):null;
+    else if(el.name==='strategy'){
+      const chosen=MPStrategyUI.list().find(s=>s.versionId===el.value);
+      if(el.value==='none')c.strategy=null;
+      else if(chosen)c.strategy=MPStrategies.snapshot(chosen);
+      else return;
+    }
     else return;
     updateDraft();if(redraw&&oldStep===editor.step)drawEditor();
   });
@@ -225,7 +237,7 @@
     const a=previous.content,b=v.content,lines=[];
     if(v.createdAt<previous.createdAt)lines.push('L’heure de cet appareil précède celle de la version précédente. Les versions suivent l’ordre des enregistrements.');
     const settings={...C.notes,horizon:'Horizon',status:'Statut',confidence:'Conviction personnelle',target:'Prix cible',safety:'Marge de sécurité',strategy:'Stratégie'};
-    const show=(k,x)=>x==null||x===''?'Non renseigné':k==='strategy'?x.name:k==='status'?C.statuses[x]:k==='safety'?val(x):String(x);
+    const show=(k,x)=>x==null||x===''?'Non renseigné':k==='strategy'?MPStrategyUI.label(x):k==='status'?C.statuses[x]:k==='safety'?val(x):String(x);
     for(const [k,label] of Object.entries(settings))if(JSON.stringify(a[k])!==JSON.stringify(b[k]))lines.push(label+' · '+show(k,a[k])+' → '+show(k,b[k]));
     const describe=r=>(r.kind==='manual'?r.note:C.metrics[r.metric][0]+' '+goal(r)+(r.note?' · '+r.note:''))+' · importance '+(r.importance==='high'?'élevée':'normale');
     for(const r of b.rules) {
@@ -238,8 +250,8 @@
     return lines.length?'<ul>'+lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<small>Réexamen enregistré avec les mêmes hypothèses personnelles.</small>';
   }
   function personalInfo(c) {
-    return '<p>Horizon · '+esc(c.horizon||'Non renseigné')+' · conviction '+(c.confidence?c.confidence+'/5':'non renseignée')+'</p><p>Stratégie · '+esc(c.strategy?.name||'Sans stratégie')+' · cible '+val(c.target,c.currency)+' · marge recherchée '+val(c.safety)+'</p>'+
-      C.fields.filter(k=>k!=='summary'&&c[k]).map(k=>'<b>'+C.notes[k]+'</b><p class="thesis-copy">'+esc(c[k])+'</p>').join('');
+    return '<p>Horizon · '+esc(c.horizon||'Non renseigné')+' · conviction '+(c.confidence?c.confidence+'/5':'non renseignée')+'</p><p>Stratégie · '+esc(MPStrategyUI.label(c.strategy))+' · cible '+val(c.target,c.currency)+' · marge recherchée '+val(c.safety)+'</p>'+
+      MPStrategyUI.details(c.strategy)+C.fields.filter(k=>k!=='summary'&&c[k]).map(k=>'<b>'+C.notes[k]+'</b><p class="thesis-copy">'+esc(c[k])+'</p>').join('');
   }
   function drawDetail() {
     if(!reading||!dialog.open)return;
@@ -323,7 +335,7 @@
     if(outstandingWrites||retained.size){event.preventDefault();event.returnValue='';}
   });
   window.addEventListener('storage',e=>{if(e.key===P.KEY){load();drawList();if(reading&&dialog.open)drawDetail();}});
-  window.MPConvictionUI={has:row=>!!thesisFor(C.instrument(row)),fromCompany,reference,setReference,reopen};
+  window.MPConvictionUI={review:sec=>{const t=thesisFor(sec);if(t&&!issue)revision(t);else notifyUser('Thèse indisponible sur cet appareil.');},has:row=>!!thesisFor(C.instrument(row)),fromCompany,reference,setReference,reopen};
   drawList();
   if(doc.theses.length&&!issue&&!document.hidden)loadSEC();
 })();

@@ -9,11 +9,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Mon Portefeuille</title>
-<link rel="stylesheet" href="app.css?v=6.0.0">
-<link rel="stylesheet" href="analysis.css?v=6.0.0">
-<script src="appearance.js?v=6.0.0">
+<link rel="stylesheet" href="app.css?v=6.2.0">
+<link rel="stylesheet" href="analysis.css?v=6.2.0">
+<link rel="stylesheet" href="radar.css?v=6.2.0">
+<link rel="stylesheet" href="strategy.css?v=6.2.0">
+<script src="appearance.js?v=6.2.0">
 </script>
-<script src="boot.js?v=6.0.0">
+<script src="boot.js?v=6.2.0">
 </script>
 <body>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -39,6 +41,7 @@
 <path d="m9.3 4 .8-2h3.8l.8 2 2 .9 2.2-.3 1.9 3.2-1.4 1.8.2 2.4 1.2 1.9-1.9 3.3-2.2-.3-2 1-.8 2.1h-3.8l-.8-2-2-1-2.2.3-1.9-3.2 1.4-1.8v-2.5L3.2 8l1.9-3.2 2.2.3z" transform="translate(0 1)"/>
 <circle cx="12" cy="12" r="3"/>
 </symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 8-8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="5.6" cy="18.4" r="1.35" fill="currentColor"/></symbol>
 <symbol id="i-convictions" viewBox="0 0 24 24"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1v15"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24">
 <path d="M20 5v5h-5M4 19v-5h5m-4-4a7 7 0 0 1 12-4l3 4M4 14l3 4a7 7 0 0 0 12-4"/>
@@ -313,6 +316,11 @@
 <small>Le screener utilise désormais les données publiques SEC, sans clé ni abonnement.</small>
 </section>
 <section>
+<h2>Mes stratégies</h2>
+<button class="secondary wide" id="settings-strategy" data-strategy-open>Gérer mes stratégies</button>
+<small id="settings-strategy-label"></small>
+</section>
+<section>
 <h2>Analyse financière</h2>
 <form id="valuation-settings">
 <label>Marge de sécurité minimale (%)<input id="valuation-threshold" type="number" min="0" max="99.9" step="0.1" value="20" required>
@@ -339,7 +347,7 @@
 <h2>À propos</h2>
 <div class="line">
 <strong>Mon Portefeuille</strong>
-<span class="device-tag">v6.0.0</span>
+<span class="device-tag">v6.2.0</span>
 </div>
 <p>Données annuelles SEC EDGAR, cours Twelve Data et calendrier Finnhub. Les cotations peuvent être différées.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions de calcul et sources</a>
@@ -377,6 +385,12 @@
 </svg>
 </button>
 </div>
+<div class="strategy-tools">
+<button type="button" class="strategy-choice" data-strategy-open id="explore-strategy" aria-haspopup="dialog"><small>Stratégie active</small><strong id="active-strategy">Quality Growth</strong></button>
+<select id="strategy-filter" aria-label="Filtrer par stratégie active">
+<option value="all">Tous les titres</option><option value="match">Sélection</option><option value="full">Tout validé</option><option value="missing">À compléter</option><option value="fail">Obligation manquée</option><option value="rank">Par note</option>
+</select></div>
+<small id="strategy-hint"></small>
 <div class="chip-row" id="screen-filters" aria-label="Filtrer les scores">
 <button data-score="all" class="selected" aria-pressed="true">Tout</button>
 <button data-score="5" aria-pressed="false">5/6 et plus</button>
@@ -403,6 +417,37 @@
 <p>Un tiret indique une donnée indisponible. Le score compte les critères validés, sans assimiler les données manquantes à un échec. Les six ratios doivent être disponibles pour afficher 6/6.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions et limites détaillées</a>
 </details>
+</div>
+
+<div id="radar" class="hidden">
+  <div class="view-heading">
+    <h1>Radar</h1>
+    <button id="radar-refresh" class="icon-button" aria-label="Actualiser les comptes SEC du Radar"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
+  </div>
+  <div class="radar-summary" aria-label="Synthèse sur 30 jours">
+    <button data-radar-filter="opportunity" aria-pressed="false"><strong id="radar-positive">—</strong>À étudier</button>
+    <button data-radar-filter="review" aria-pressed="false"><strong id="radar-review">—</strong>À revoir</button>
+    <button data-radar-filter="calendar" aria-pressed="false"><strong id="radar-dates">—</strong>Résultats</button>
+  </div>
+  <small id="radar-updated"></small>
+  <button type="button" class="text-button" id="radar-strategy" data-strategy-open hidden></button>
+  <div id="radar-state" role="status" hidden></div>
+  <div class="radar-tabs" aria-label="Afficher les événements">
+    <button data-radar-filter="recent" aria-pressed="true">Récents</button>
+    <button data-radar-filter="unread" aria-pressed="false">Non lus</button>
+    <button data-radar-filter="history" aria-pressed="false">Historique</button>
+    <button data-radar-filter="hidden" aria-pressed="false">Masqués</button>
+  </div>
+  <div id="radar-feed"></div>
+  <button id="radar-more" class="secondary wide" hidden>Afficher la suite</button>
+  <details class="methodology" id="radar-help">
+    <summary>Comment fonctionne le Radar ?</summary>
+    <p id="radar-coverage"></p>
+    <p>Les compteurs regroupent les entreprises sur 30 jours. Les deux premiers comptent les changements non lus. Le dernier indique les prochaines publications connues du calendrier, y compris les dates estimées.</p>
+    <p>La première observation sert de référence. Un nouveau relevé comparable permet de détecter un changement. Les révisions du même exercice sont signalées à part.</p>
+    <p>Le bouton d’actualisation consulte le catalogue SEC. Ouvre la fiche pour obtenir un cours Nasdaq daté et le calendrier pour mettre à jour les dates. Le Radar vérifie ces données quand l’application est ouverte.</p>
+    <button class="text-button" data-go="calendar">Voir le calendrier</button>
+  </details>
 </div>
 
 <div id="favorites" class="hidden">
@@ -538,6 +583,10 @@
 </svg>
 <span>Explorer</span>
 </button>
+<button data-tab="radar">
+<svg class="icon" aria-hidden="true"><use href="#i-radar"></use></svg>
+<span>Radar</span><i id="radar-dot" hidden aria-hidden="true"></i>
+</button>
 <button data-tab="favorites">
 <svg class="icon" aria-hidden="true">
 <use href="#i-convictions">
@@ -553,6 +602,9 @@
 <span>Calendrier</span>
 </button>
 </nav>
+<dialog id="strategy-dialog" class="sheet" aria-labelledby="strategy-title">
+<div class="strategy-top"><h2 id="strategy-title">Mes stratégies</h2><button class="text-button" id="strategy-close">Fermer</button></div>
+<div id="strategy-body"></div><p role="status" id="strategy-message"></p></dialog>
 <dialog id="filters-dialog" class="sheet" aria-labelledby="filters-title">
 <form id="filters-form">
 <div class="section-label">
@@ -645,28 +697,32 @@
 </dialog>
 <div class="toast" id="notification" role="status" hidden>
 </div>
-<script src="core.js?v=6.0.0">
+<script src="core.js?v=6.2.0">
 </script>
-<script src="valuation.js?v=6.0.0">
+<script src="valuation.js?v=6.2.0">
 </script>
-<script src="convictions.js?v=6.0.0"></script>
-<script src="conviction-store.js?v=6.0.0"></script>
-<script src="market.js?v=6.0.0">
+<script src="strategies.js?v=6.2.0"></script>
+<script src="convictions.js?v=6.2.0"></script>
+<script src="radar.js?v=6.2.0"></script>
+<script src="conviction-store.js?v=6.2.0"></script>
+<script src="market.js?v=6.2.0">
 </script>
-<script src="network.js?v=6.0.0">
+<script src="network.js?v=6.2.0">
 </script>
-<script src="portfolio.js?v=6.0.0">
+<script src="portfolio.js?v=6.2.0">
 </script>
-<script src="research.js?v=6.0.0">
+<script src="research.js?v=6.2.0">
 </script>
-<script src="calendar.js?v=6.0.0">
+<script src="calendar.js?v=6.2.0">
 </script>
-<script src="reverse-view.js?v=6.0.0"></script>
-<script src="company.js?v=6.0.0">
+<script src="reverse-view.js?v=6.2.0"></script>
+<script src="company.js?v=6.2.0">
 </script>
-<script src="interface.js?v=6.0.0">
+<script src="interface.js?v=6.2.0">
 </script>
-<script src="refresh-report.js?v=6.0.0"></script>
-<script src="conviction-view.js?v=6.0.0"></script>
+<script src="refresh-report.js?v=6.2.0"></script>
+<script src="conviction-view.js?v=6.2.0"></script>
+<script src="strategy-view.js?v=6.2.0"></script>
+<script src="radar-view.js?v=6.2.0"></script>
 </body>
 </html>
