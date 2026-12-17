@@ -9,12 +9,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Mon Portefeuille</title>
-<link rel="stylesheet" href="app.css?v=6.1.0">
-<link rel="stylesheet" href="analysis.css?v=6.1.0">
-<link rel="stylesheet" href="radar.css?v=6.1.0">
-<script src="appearance.js?v=6.1.0">
+<link rel="stylesheet" href="app.css?v=6.2.0">
+<link rel="stylesheet" href="analysis.css?v=6.2.0">
+<link rel="stylesheet" href="radar.css?v=6.2.0">
+<link rel="stylesheet" href="strategy.css?v=6.2.0">
+<script src="appearance.js?v=6.2.0">
 </script>
-<script src="boot.js?v=6.1.0">
+<script src="boot.js?v=6.2.0">
 </script>
 <body>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -315,6 +316,11 @@
 <small>Le screener utilise désormais les données publiques SEC, sans clé ni abonnement.</small>
 </section>
 <section>
+<h2>Mes stratégies</h2>
+<button class="secondary wide" id="settings-strategy" data-strategy-open>Gérer mes stratégies</button>
+<small id="settings-strategy-label"></small>
+</section>
+<section>
 <h2>Analyse financière</h2>
 <form id="valuation-settings">
 <label>Marge de sécurité minimale (%)<input id="valuation-threshold" type="number" min="0" max="99.9" step="0.1" value="20" required>
@@ -341,7 +347,7 @@
 <h2>À propos</h2>
 <div class="line">
 <strong>Mon Portefeuille</strong>
-<span class="device-tag">v6.1.0</span>
+<span class="device-tag">v6.2.0</span>
 </div>
 <p>Données annuelles SEC EDGAR, cours Twelve Data et calendrier Finnhub. Les cotations peuvent être différées.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions de calcul et sources</a>
@@ -379,6 +385,12 @@
 </svg>
 </button>
 </div>
+<div class="strategy-tools">
+<button type="button" class="strategy-choice" data-strategy-open id="explore-strategy" aria-haspopup="dialog"><small>Stratégie active</small><strong id="active-strategy">Quality Growth</strong></button>
+<select id="strategy-filter" aria-label="Filtrer par stratégie active">
+<option value="all">Tous les titres</option><option value="match">Sélection</option><option value="full">Tout validé</option><option value="missing">À compléter</option><option value="fail">Obligation manquée</option><option value="rank">Par note</option>
+</select></div>
+<small id="strategy-hint"></small>
 <div class="chip-row" id="screen-filters" aria-label="Filtrer les scores">
 <button data-score="all" class="selected" aria-pressed="true">Tout</button>
 <button data-score="5" aria-pressed="false">5/6 et plus</button>
@@ -589,6 +601,9 @@
 <span>Calendrier</span>
 </button>
 </nav>
+<dialog id="strategy-dialog" class="sheet" aria-labelledby="strategy-title">
+<div class="strategy-top"><h2 id="strategy-title">Mes stratégies</h2><button class="text-button" id="strategy-close">Fermer</button></div>
+<div id="strategy-body"></div><p role="status" id="strategy-message"></p></dialog>
 <dialog id="filters-dialog" class="sheet" aria-labelledby="filters-title">
 <form id="filters-form">
 <div class="section-label">
@@ -681,30 +696,32 @@
 </dialog>
 <div class="toast" id="notification" role="status" hidden>
 </div>
-<script src="core.js?v=6.1.0">
+<script src="core.js?v=6.2.0">
 </script>
-<script src="valuation.js?v=6.1.0">
+<script src="valuation.js?v=6.2.0">
 </script>
-<script src="convictions.js?v=6.1.0"></script>
-<script src="radar.js?v=6.1.0"></script>
-<script src="conviction-store.js?v=6.1.0"></script>
-<script src="market.js?v=6.1.0">
+<script src="strategies.js?v=6.2.0"></script>
+<script src="convictions.js?v=6.2.0"></script>
+<script src="radar.js?v=6.2.0"></script>
+<script src="conviction-store.js?v=6.2.0"></script>
+<script src="market.js?v=6.2.0">
 </script>
-<script src="network.js?v=6.1.0">
+<script src="network.js?v=6.2.0">
 </script>
-<script src="portfolio.js?v=6.1.0">
+<script src="portfolio.js?v=6.2.0">
 </script>
-<script src="research.js?v=6.1.0">
+<script src="research.js?v=6.2.0">
 </script>
-<script src="calendar.js?v=6.1.0">
+<script src="calendar.js?v=6.2.0">
 </script>
-<script src="reverse-view.js?v=6.1.0"></script>
-<script src="company.js?v=6.1.0">
+<script src="reverse-view.js?v=6.2.0"></script>
+<script src="company.js?v=6.2.0">
 </script>
-<script src="interface.js?v=6.1.0">
+<script src="interface.js?v=6.2.0">
 </script>
-<script src="refresh-report.js?v=6.1.0"></script>
-<script src="conviction-view.js?v=6.1.0"></script>
-<script src="radar-view.js?v=6.1.0"></script>
+<script src="refresh-report.js?v=6.2.0"></script>
+<script src="conviction-view.js?v=6.2.0"></script>
+<script src="strategy-view.js?v=6.2.0"></script>
+<script src="radar-view.js?v=6.2.0"></script>
 </body>
 </html>

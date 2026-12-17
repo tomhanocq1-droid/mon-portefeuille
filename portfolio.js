@@ -389,7 +389,7 @@ $('backup').onclick=()=>{
   try {
     const {key,fmpKey,fhKey,...portfolio}=s;
     downloadJSON({...portfolio,convictionBackup:MPPrivate.extra()},'mon-portefeuille.json');
-  } catch { notifyUser('Sauvegarde complète impossible. Vérifie le stockage des convictions, du Radar et des hypothèses.'); }
+  } catch { notifyUser('Sauvegarde complète impossible. Vérifie le stockage des convictions, des stratégies, du Radar et des hypothèses.'); }
 };
 $('restore').onchange=async e=>{
   try {
@@ -398,7 +398,7 @@ $('restore').onchange=async e=>{
     const {convictionBackup,...raw}=JSON.parse(await e.target.files[0].text());
     const d=MP.validateState(raw);
     if(convictionBackup!==undefined)MPPrivate.validateExtra(convictionBackup);
-    const message=convictionBackup?.format===2?'Restaurer le portefeuille, le Radar, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':convictionBackup?'Restaurer le portefeuille, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':'Restaurer ce portefeuille ? Les clés, convictions et hypothèses DCF actuelles seront conservées.';
+    const message=convictionBackup?.format===3?'Restaurer le portefeuille, le Radar, les stratégies, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':convictionBackup?.format===2?'Restaurer le portefeuille, le Radar, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':convictionBackup?'Restaurer le portefeuille, les convictions et les hypothèses DCF de cette sauvegarde ? Les clés actuelles seront conservées.':'Restaurer ce portefeuille ? Les clés, convictions et hypothèses DCF actuelles seront conservées.';
     if(!confirm(message))return;
     await MPPrivate.locked(()=>{
       const next={...s,...d,key:s.key,fmpKey:s.fmpKey,fhKey:s.fhKey,chartPriceSweep:null,snapshots:cleanSnapshots(d.snapshots),research:d.research||{},watch:d.watch||[],manualEvents:d.manualEvents||[]};

@@ -77,6 +77,7 @@
     thesisButton.textContent=window.MPConvictionUI?.has(current.row)?'Consulter ma thèse':'Créer ma thèse';
     thesisButton.onclick=()=>window.MPConvictionUI.fromCompany(thesisContext(),false);
     $('company-heading').append(thesisButton);
+    if(window.MPStrategyUI)$('company-heading').insertAdjacentHTML('beforeend',MPStrategyUI.card(current.row,{...v,metrics:m},current.detail,q));
     $('close-company').onclick=()=>$('company-dialog').close();
     $('company-watch').onclick=()=>{toggleWatch(symbol);header();};
 }
@@ -244,6 +245,6 @@ function valuationCriterion(){
     state=MPPrivate.readAnalysis()||MPPrivate.emptyAnalysis();
     storageIssue='';$('valuation-threshold').value=state.threshold*100;
   }
-  window.MPCompany={open,summary,thesisContext,cachedFacts,loadThesisFacts,reloadPersonal,hasLocal:symbol=>Boolean(state.companies[symbol]||facts[symbol]||MPMarket.peek(symbol)),sector:symbol=>facts[symbol]?.sector||null};
+  window.MPCompany={open,summary,threshold:()=>state.threshold,thesisContext,cachedFacts,loadThesisFacts,reloadPersonal,hasLocal:symbol=>Boolean(state.companies[symbol]||facts[symbol]||MPMarket.peek(symbol)),sector:symbol=>facts[symbol]?.sector||null};
   drawResearch();
 })();

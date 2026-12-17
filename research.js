@@ -46,7 +46,7 @@ function drawResearch(){
   if(catalogDay!==MP.localISO())prepareCompanies();
   const search=searchKey($('research-query').value.trim()),sort=screenOrder;
   const byValue=['7','global6','quality-value'].includes(screenFilter)||sort!=='quality'||Object.keys(advancedFilters).length>0;
-  const watch=new Set(s.watch), valuations=new Map();
+  const watch=new Set(s.watch), valuations=new Map(),strategy=window.MPStrategyUI?.context();
   function valued(row){if(!valuations.has(row.symbol))valuations.set(row.symbol,valuationFor(row));return valuations.get(row.symbol);}
   const rows=prepared.filter(r=>{
     if(search&&!r.searchKey.includes(search))return false;
@@ -54,9 +54,11 @@ function drawResearch(){
     if((screenFilter==='5'||screenFilter==='6')&&!MP.qualityMatch(r.checks,Number(screenFilter)))return false;
     const v=byValue?valued(r):null;
     if(screenFilter==='7'&&v?.global!==7||screenFilter==='global6'&&!(v?.global>=6)||screenFilter==='quality-value'&&!(r.score>=5&&r.known===6&&v?.valuation===true))return false;
+    if(strategy&&!strategy.filter(r,valued))return false;
     return !Object.keys(advancedFilters).length||matchesAdvanced(r,v);
   });
-  if(sort!=='quality'){
+  if(strategy?.rank)rows.sort((a,b)=>strategy.compare(a,b,valued));
+  else if(sort!=='quality'){
     const metric=r=>sort==='safety'?valued(r)?.safety:sort==='yield'?valued(r)?.metrics?.fcfYield:valued(r)?.upside;
     rows.sort((a,b)=>(metric(b)??-Infinity)-(metric(a)??-Infinity)||0);
   }
@@ -65,7 +67,7 @@ function drawResearch(){
     const v=valued(r), starred=watch.has(r.symbol), sector=r.sector||v?.sector;
     const hint=!r.cik?'Correspondance SEC indisponible':!r.attemptedAt?'Non analysée · collecte à venir':r.status==='stale'?'Exercice trop ancien':r.known+'/6 évaluables'+(r.year?' · '+r.year:'');
     const score=r.known===6?r.score+'/6':r.known?r.score+' validés':'—';
-    return `<article class="stock-card"><button class="stock-main" data-company="${esc(r.symbol)}"><strong>${esc(r.symbol)}</strong><small>${esc(r.name)}${sector?' · '+esc(sector):''}</small></button><span class="score-box" aria-label="Score de qualité ${score}"><strong>${score}</strong></span><button class="star-button ${starred?'on':''}" data-watch="${esc(r.symbol)}" aria-pressed="${starred}" aria-label="${starred?'Retirer':'Ajouter'} ${esc(r.symbol)} ${starred?'des':'aux'} favoris">${icon('star')}</button><small class="card-context">${esc(hint)}${v?.global!=null?' · Global '+v.global+'/7':''}${MP.finite(v?.upside)?' · Potentiel '+asPercent(v.upside):MP.finite(v?.indicativeUpside)?' · Potentiel indicatif '+asPercent(v.indicativeUpside):''}</small>${checkStrip([...r.checks,v?.valuation??null])}<small class="card-context valuation-line">${esc(v?.reason||(v?.valuation==null?'Valorisation indisponible · cours et scénario personnel requis.':'Scénario personnel confirmé.'))}</small></article>`;
+    return `<article class="stock-card"><button class="stock-main" data-company="${esc(r.symbol)}"><strong>${esc(r.symbol)}</strong><small>${esc(r.name)}${sector?' · '+esc(sector):''}</small></button><span class="score-box" aria-label="Score de qualité ${score}"><strong>${score}</strong></span><button class="star-button ${starred?'on':''}" data-watch="${esc(r.symbol)}" aria-pressed="${starred}" aria-label="${starred?'Retirer':'Ajouter'} ${esc(r.symbol)} ${starred?'des':'aux'} favoris">${icon('star')}</button><small class="card-context">${esc(hint)}${v?.global!=null?' · Global '+v.global+'/7':''}${MP.finite(v?.upside)?' · Potentiel '+asPercent(v.upside):MP.finite(v?.indicativeUpside)?' · Potentiel indicatif '+asPercent(v.indicativeUpside):''}</small>${strategy?.line(r,valued)||''}${checkStrip([...r.checks,v?.valuation??null])}<small class="card-context valuation-line">${esc(v?.reason||(v?.valuation==null?'Valorisation indisponible · cours et scénario personnel requis.':'Scénario personnel confirmé.'))}</small></article>`;
   }).join('')||(loadingSEC&&!secData?'<div role="status" class="skeleton">Chargement du catalogue…</div>':'<div class="empty-state"><strong>'+(secData?'Aucune entreprise pour ce filtre':'Catalogue indisponible')+'</strong><p>'+(secData?'Modifie la recherche ou les seuils.':'Actualise pour consulter les sociétés du Nasdaq.')+'</p></div>');
   $('screen-more').classList.toggle('hidden',rows.length<=screenLimit);
   const count=Object.keys(advancedFilters).length;

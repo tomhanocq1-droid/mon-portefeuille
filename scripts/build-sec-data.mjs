@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import strategies from '../strategies.js';
 import { normalizeCompany, parseNasdaq, VERSION } from './sec-fundamentals.mjs';
 const output = resolve(process.env.SEC_OUTPUT || 'data/sec');
 const limit = Math.max(1, Math.min(500, Number(process.env.SEC_BATCH_SIZE) || 250));
@@ -36,7 +37,7 @@ if (universe.length < 1000) throw Error('Répertoire incomplet : publication ann
 const now = new Date().toISOString();
 const rows = universe.map(security => ({ ...(old.get(security.symbol)?.cik === security.cik ? old.get(security.symbol) : {}), ...security }));
 const priority = new Set(['MSFT', 'AAPL', 'ADBE', 'NVDA', 'GOOGL', 'AMZN', 'META', 'COST', 'AVGO']);
-const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => Number(priority.has(b.symbol)) - Number(priority.has(a.symbol)) || (a.attemptedAt || '').localeCompare(b.attemptedAt || '')).slice(0, limit);
+const todo = rows.filter(r => r.cik && (r.version !== VERSION || !r.strategyFacts || !r.attemptedAt || Date.now() - Date.parse(r.attemptedAt) > 7 * 86400000)).sort((a, b) => Number(priority.has(b.symbol)) - Number(priority.has(a.symbol)) || (a.attemptedAt || '').localeCompare(b.attemptedAt || '')).slice(0, limit);
 const staged = [];
 for (const row of todo) {
   const data = await request(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(row.cik).padStart(10, '0')}.json`);
@@ -50,7 +51,7 @@ for (const row of todo) {
   }
   staged.push([`${row.symbol}.json`, result]);
   const { annual, ...summary } = result;
-  Object.assign(row, summary, { attemptedAt: now });
+  Object.assign(row, summary, { attemptedAt: now, strategyFacts:strategies.annualIndicators(annual,result) });
   console.log(`${row.symbol}: ${row.status}, ${row.values.filter(v => v !== null).length}/6 évaluables`);
 }
 for (const row of rows) if (!row.cik) Object.assign(row, { status: 'unavailable', values: Array(6).fill(null), reasons: Array(6).fill('Correspondance CIK SEC indisponible.'), attemptedAt: now });

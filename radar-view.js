@@ -28,9 +28,11 @@
     const last=new Map(existing.baselines.map(b=>[b.security.symbol,b]));
     const symbols=new Set([...follow,...Object.keys(analysis.companies)]);
     for(const t of theses.values())symbols.add(t.security.symbol);
+    const active=MPStrategies.active(P.readStrategies(),analysis.threshold);
+    const standard=active.id==='quality-growth';
     // Compare even an issuer that has just left the 5/6 group.
-    for(const b of last.values())if(b.scope==='strategy'&&R.quality(b)>=5)symbols.add(b.security.symbol);
-    for(const row of prepared)if(row.known===6&&row.score>=5)symbols.add(row.symbol);
+    if(standard)for(const b of last.values())if(b.scope==='strategy'&&R.quality(b)>=5)symbols.add(b.security.symbol);
+    if(standard)for(const row of prepared)if(row.known===6&&row.score>=5)symbols.add(row.symbol);
     const open=MPCompany.thesisContext();
     if(open)symbols.add(open.row.symbol);
     const items=[],suspended=[];
@@ -59,7 +61,29 @@
         version,thesisId:t?.id,scope,central,threshold:analysis.threshold,quote:tracked?MPMarket.peek(symbol):null,
         earnings:tracked?dates.get(symbol):null});
     }
-    return {items,suspended};
+    const observations=[];
+    let profile=null;
+    if(!standard){
+      const possible=active.criteria.reduce((n,r)=>n+(r.importance==='high'?2:1),0);
+      profile={name:MPStrategyUI.label(active),versionId:active.versionId,possible};
+      const priced=active.criteria.some(r=>['safety','pe','fcfYield','dividendYield'].includes(r.metric));
+      const dcf=active.criteria.some(r=>r.metric==='safety');
+      const scopes=new Map(items.map(item=>[item.security.symbol,item.scope]));
+      for(const row of prepared){
+        if(!row.cik||!row.periodEnd||!row.updatedAt)continue;
+        const quote=priced?MPMarket.peek(row.symbol):null;
+        if(priced&&!MPV.quoteUsable(quote,row.currency,now))continue;
+        const result=MPStrategyUI.evaluate(active,row,priced?valuationFor(row):null,MPCompany.cachedFacts(row),quote);
+        if(result.missing)continue;
+        let security;
+        try{security=C.instrument(row);}catch{continue;}
+        observations.push({security,scope:scopes.get(row.symbol)||'strategy',periodEnd:row.periodEnd,sourceAt:Date.parse(row.updatedAt),
+          currency:row.currency,methodVersion:row.version,quoteAt:quote?.at??null,
+          reviewedAt:dcf?analysis.companies[row.symbol]?.scenarios.central?.reviewedAt??null:null,
+          split:!!(row.splitAfterPeriod||row.shareBasisRisk),result});
+      }
+    }
+    return {items,suspended,profile,observations};
   }
   function schedule(){
     clearTimeout(timer);
@@ -70,8 +94,8 @@
     try{
       data=await P.locked(()=>P.mutateRadar(current=>{
         const at=Date.now();
-        const {items,suspended}=collect(current,at);
-        const next=R.scan(current,items,at);
+        const {items,suspended,profile,observations}=collect(current,at);
+        const next=R.updateSelection(R.scan(current,items,at),profile,observations,at);
         return {...next,baselines:next.baselines.concat(suspended)};
       }));
       error='';
@@ -131,7 +155,7 @@
     const e=list[0],sec=e.security;
     const sub=list.slice(1);
     return '<article class="radar-card" data-radar-company="'+esc(sec.symbol)+'">'+
-      '<div class="radar-company"><strong>'+esc(sec.symbol)+'</strong><small>'+labels[e.scope]+'</small></div>'+
+      '<div class="radar-company"><strong>'+esc(sec.symbol)+'</strong><small>'+esc(e.strategyVersion?e.strategy:labels[e.scope])+'</small></div>'+
       '<small class="radar-name">'+esc(sec.name)+'</small>'+eventCard(e)+
       (sub.length?'<details class="radar-others"><summary>'+sub.length+(sub.length===1?' autre événement':' autres événements')+'</summary>'+
         sub.map(eventCard).join('')+'</details>':'')+'</article>';
@@ -165,7 +189,9 @@
     $('radar-updated').textContent=data.checkedAt?'Dernière vérification · '+seenDate(data.checkedAt):'En attente d’un premier relevé';
     const catalog=secData?.generatedAt;
     $('radar-coverage').textContent=data.baselines.length+' titres observés · Catalogue SEC '+(catalog?'du '+seenDate(catalog):'indisponible')+
-      '. Le suivi inclut tes positions, tes favoris, tes thèses actives et les entreprises évaluées à 5/6 ou 6/6.';
+      '. Le suivi inclut tes positions, tes favoris et tes thèses actives. '+
+      (data.selection?data.selection.name+' · '+Object.keys(data.selection.rows).length+' évaluations complètes et comparables. Une nouvelle version repart sans alerte.':
+        'Quality Growth suit aussi les entreprises à 5/6 ou 6/6.');
     headline(error||(storageLocked?'Stockage protégé.':loading?'Consultation des comptes publics…':notice));
     for(const b of $('radar').querySelectorAll('[data-radar-filter]'))b.setAttribute('aria-pressed',String(b.dataset.radarFilter===filter));
     const selected=groups[filter],byCompany=new Map();
@@ -220,7 +246,7 @@
   }
   document.addEventListener('mp-catalog',()=>{catalogAt=Date.now();});
   document.addEventListener('mp-tab',e=>{if(e.detail==='radar'){draw();resume();}});
-  for(const name of ['mp-catalog','mp-company-open','mp-analysis','mp-thesis-saved','mp-watch','mp-portfolio','mp-calendar']){
+  for(const name of ['mp-catalog','mp-strategy','mp-company-open','mp-analysis','mp-thesis-saved','mp-watch','mp-portfolio','mp-calendar']){
     document.addEventListener(name,()=>{if(secData)schedule();else if(name==='mp-watch'||name==='mp-portfolio')resume();});
   }
   document.addEventListener('mp-private-restored',()=>{read();draw();resume();});

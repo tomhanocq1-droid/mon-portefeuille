@@ -9,6 +9,7 @@
   const groups=['opportunity','review','calendar','info'];
   const scopes=['held','follow','strategy'];
   const names={
+    selectionUp:'Entrée dans ta sélection',selectionDown:'Sortie de ta sélection',
     target:'Cours passé sous la cible',safetyUp:'Marge de sécurité atteinte',safetyDown:'Marge de sécurité insuffisante',
     gap:'Écart de valorisation important',criterionUp:'Critère désormais validé',criterionDown:'Critère perdu',
     scoreUp:'Score de qualité en hausse',scoreDown:'Score de qualité en baisse',debt:'Dette nette / FCF en hausse',
@@ -42,12 +43,12 @@
   function validEvent(e){
     return obj(e)&&id(e.id)&&str(e.key)&&security(e.security)&&Object.hasOwn(names,e.type)&&groups.includes(e.group)&&
       ['new','read','hidden'].includes(e.state)&&scopes.includes(e.scope)&&number(e.priority)&&stamp(e.createdAt)&&stamp(e.updatedAt)&&e.updatedAt>=e.createdAt&&
-      optional(id)(e.thesisId)&&optional(id)(e.version)&&str(e.strategy)&&str(e.source)&&str(e.text)&&str(e.threshold)&&str(e.unit)&&
+      (e.strategyVersion===undefined||id(e.strategyVersion))&&optional(id)(e.thesisId)&&optional(id)(e.version)&&str(e.strategy)&&str(e.source)&&str(e.text)&&str(e.threshold)&&str(e.unit)&&
       [e.from,e.to].every(v=>v===null||number(v)||str(v))&&validNumber(e.quality)&&validTime(e.fromAt)&&validTime(e.toAt)&&
       optional(iso)(e.fromPeriod)&&optional(iso)(e.toPeriod);
   }
   function validate(doc){
-    if(!obj(doc)||doc.schemaVersion!==1||!validTime(doc.checkedAt)||!Array.isArray(doc.baselines)||!doc.baselines.every(validBaseline)||
+    if(!obj(doc)||doc.schemaVersion!==1||!validSelection(doc.selection)||!validTime(doc.checkedAt)||!Array.isArray(doc.baselines)||!doc.baselines.every(validBaseline)||
        !Array.isArray(doc.events)||!doc.events.every(validEvent)||new Set(doc.events.map(e=>e.id)).size!==doc.events.length||
        new Set(doc.events.map(e=>e.key)).size!==doc.events.length||
        new Set(doc.baselines.map(b=>C.securityKey(b.security))).size!==doc.baselines.length)throw Error('Historique du Radar illisible ou version inconnue.');
@@ -207,7 +208,7 @@
         const priority=(scope==='held'?500:meta.important?400:price?300:scope==='follow'?200:100)+
           (meta.important?50:price?40:['trigger','assumption'].includes(type)?35:group==='review'?25:group==='opportunity'?20:group==='calendar'?15:0);
         added.push({...C.stamp(now),key:unique,type,group,scope,priority,security:sec,thesisId:input.thesisId||null,version:v?.id||null,
-          strategy:v?v.content.strategy?.name||'Thèse personnelle':'Quality Growth',quality:quality(curr),state:'new',
+          strategy:['scoreUp','scoreDown','criterionUp','criterionDown'].includes(type)?'Quality Growth':v?v.content.strategy?.name||'Thèse personnelle':'Quality Growth',quality:quality(curr),state:'new',
           from,to,unit,threshold,text,source:meta.source||'SEC EDGAR · comptes annuels',
           fromPeriod:old?.periodEnd||null,toPeriod:f?.periodEnd||null,fromAt:old?.sourceAt||null,toAt:f?.sourceAt||null,
           ...Object.fromEntries(['fromPeriod','toPeriod','fromAt','toAt'].filter(k=>Object.hasOwn(meta,k)).map(k=>[k,meta[k]]))});
@@ -229,7 +230,47 @@
           {stamp:date.date,source:date.source,fromPeriod:null,toPeriod:null,fromAt:before?.at||null,toAt:now});
       }
     }
-    return validate({schemaVersion:1,checkedAt:now,baselines,events:[...added,...doc.events]});
+    return validate({...doc,schemaVersion:1,checkedAt:now,baselines,events:[...added,...doc.events]});
+  }
+  // A compact catalogue reference avoids a full financial history for each Nasdaq listing.
+  function validSelection(d){
+    if(d==null)return true;
+    return obj(d)&&id(d.versionId)&&str(d.name)&&Number.isInteger(d.possible)&&d.possible>0&&d.possible<=80&&
+      obj(d.rows)&&Object.entries(d.rows).every(([key,v])=>/^XNAS:[A-Z0-9.-]{1,30}:[0-9]+$/.test(key)&&
+        Array.isArray(v)&&v.length===8&&iso(v[0])&&stamp(v[1])&&Number.isInteger(v[2])&&code(v[3])&&
+        validTime(v[4])&&validTime(v[5])&&Number.isInteger(v[6])&&v[6]>=0&&v[6]<=d.possible&&typeof v[7]==='boolean');
+  }
+  function updateSelection(doc,profile,observations,now=Date.now()){
+    if(!profile)return doc.selection?{...doc,selection:null}:doc;
+    const {name,versionId,possible}=profile,prior=doc.selection;
+    const old=prior?.versionId===versionId&&prior.possible===possible?prior.rows:{};
+    const rows={},events=[],keys=new Set(doc.events.map(e=>e.key));
+    for(const o of observations){
+      const {security:sec,scope,periodEnd,sourceAt,methodVersion,currency,quoteAt,reviewedAt,result}=o;
+      if(!security(sec)||!iso(periodEnd)||!stamp(sourceAt)||sourceAt>now+300000||!code(currency)||
+        !Number.isInteger(methodVersion)||result.missing||o.split||!validTime(quoteAt)||!validTime(reviewedAt))continue;
+      const key=C.securityKey(sec),a=old[key];
+      const b=[periodEnd,sourceAt,methodVersion,currency,quoteAt,reviewedAt,result.points,result.match];
+      if(a&&(a[0]>periodEnd||a[1]>sourceAt||a[4]&&quoteAt&&a[4]>quoteAt)){rows[key]=a;continue;}
+      rows[key]=b;
+      if(!a||a[2]!==methodVersion||a[3]!==currency||a[5]!==reviewedAt||a[7]===result.match)continue;
+      const nextPeriod=consecutive({periodEnd:a[0]},{periodEnd});
+      const nextPrice=periodEnd===a[0]&&sourceAt===a[1]&&a[4]&&quoteAt>a[4];
+      if(!nextPeriod&&!nextPrice)continue;
+      const type=result.match?'selectionUp':'selectionDown';
+      const unique=[key,type,versionId,periodEnd,quoteAt||''].join('|');
+      if(keys.has(unique))continue;
+      keys.add(unique);
+      events.push({...C.stamp(now),key:unique,type,group:result.match?'opportunity':'review',scope,
+        priority:scope==='held'?525:scope==='follow'?225:125,security:sec,thesisId:null,version:null,
+        strategy:name,strategyVersion:versionId,quality:null,state:'new',from:a[6],to:result.points,unit:'pts',
+        threshold:name+' · '+possible+' points possibles',
+        text:result.match?'Les règles de sélection sont désormais remplies.':'La société ne remplit plus les règles de sélection.',
+        source:quoteAt?'SEC EDGAR · Twelve Data'+(reviewedAt?' · DCF personnel':''):'SEC EDGAR · comptes annuels',
+        fromPeriod:nextPeriod?a[0]:null,toPeriod:nextPeriod?periodEnd:null,
+        fromAt:nextPeriod?a[1]:a[4],toAt:nextPeriod?sourceAt:quoteAt});
+    }
+    return validate({...doc,events:[...events,...doc.events],selection:{versionId,name,possible,rows}});
   }
   function mark(doc,id,state,at=Date.now()){
     return validate({...doc,events:doc.events.map(e=>e.id===id?{...e,state,updatedAt:Math.max(at,e.updatedAt)}:e)});
@@ -240,6 +281,6 @@
       e.to>=today&&upcoming.get(C.securityKey(e.security))===e.to:now-e.createdAt<=WINDOW*DAY))
       .sort((a,b)=>Number(b.state==='new')-Number(a.state==='new')||b.priority-a.priority||b.createdAt-a.createdAt);
   }
-  const api={empty,validate,scan,mark,recent,format,names,quality};
+  const api={empty,validate,scan,updateSelection,mark,recent,format,names,quality};
   if(node)module.exports=api;else root.MPRadar=api;
 })(globalThis);

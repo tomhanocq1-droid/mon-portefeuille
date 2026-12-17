@@ -126,6 +126,7 @@ window.addEventListener('popstate',e=>{
   for(const d of document.querySelectorAll('dialog[open]'))if(d.id!==state.mpDialog)d.close();
   if(activePage!==(state.mpPage||'home'))displayPage(state.mpPage||'home');
   if(state.mpDialog==='thesis-dialog')window.MPConvictionUI?.reopen(state.target);
+  if(state.mpDialog==='strategy-dialog')window.MPStrategyUI?.open();
   if(state.mpDialog==='position-dialog')openPosition(state.target);
   if(state.mpDialog==='refresh-dialog')openSheet('refresh-dialog');
   if(state.mpDialog==='filters-dialog'){fillFilters();openSheet('filters-dialog');}

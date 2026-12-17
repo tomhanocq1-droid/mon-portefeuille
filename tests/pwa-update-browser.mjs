@@ -55,12 +55,12 @@ try{
  await page.waitForFunction(()=>secData?.marker==='reconnected');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='reconnected'}),'nouveau catalogue enregistré après rétablissement du réseau');
  const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
- check(['radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ check(['strategies.js','strategy.css','strategy-view.js','radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();
  await page.waitForFunction(()=>typeof secData!=='undefined'&&secData?.marker==='reconnected');
- check(await page.evaluate(()=>!!window.MPRadarView&&secData.marker==='reconnected'),'Radar hors ligne et dernière version du catalogue retrouvés');
+ check(await page.evaluate(()=>!!window.MPStrategyUI&&!!window.MPRadarView&&secData.marker==='reconnected'),'Radar hors ligne et dernière version du catalogue retrouvés');
  check(await page.locator('#research-query').isVisible(),'après mise à jour : navigation hors ligne fonctionnelle');
  await context.close();
  if(engine==='webkit')await new Promise(r=>server.listen(0,'127.0.0.1',r));

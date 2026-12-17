@@ -1,5 +1,5 @@
-const CACHE = 'portefeuille-v6-1-0';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js','./convictions.js','./conviction-store.js','./reverse-view.js','./conviction-view.js','./radar.js','./radar-view.js','./radar.css'].map(path => /\.(js|css)$/.test(path) ? path+'?v=6.1.0' : path);
+const CACHE = 'portefeuille-v6-2-0';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js','./convictions.js','./conviction-store.js','./reverse-view.js','./conviction-view.js','./radar.js','./radar-view.js','./radar.css','./strategies.js','./strategy-view.js','./strategy.css'].map(path => /\.(js|css)$/.test(path) ? path+'?v=6.2.0' : path);
 const SEC_CACHE = 'mp-public-sec';
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {cache: 'reload'})))).then(() => self.skipWaiting())));
 function isPublicSec(url, base) {

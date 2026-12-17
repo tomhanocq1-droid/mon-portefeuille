@@ -1,0 +1,60 @@
+/* Strategies share the main palette, touch targets and system font. */
+.strategy-tools,.strategy-actions,.strategy-model>div:first-child,.strategy-top {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.strategy-tools {padding:8px 10px 8px 14px;background:var(--card);border-radius:16px;border:1px solid var(--line);margin:10px 0}
+.strategy-tools select {max-width:49%;min-height:44px;background:var(--soft);border-color:transparent;padding:9px}
+.strategy-tools .strategy-choice {flex:1;min-width:0;display:block;text-align:left;background:none;color:var(--blue-text);padding:0 12px 0 0;position:relative}
+.strategy-choice strong,.strategy-choice small {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.strategy-choice small {font-size:12px;font-weight:500;margin:0;color:var(--muted)}
+.strategy-choice::after {content:'›';position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:20px}
+#strategy-hint:not([hidden]) {display:block;margin:4px 5px 10px}
+#strategy-dialog {padding-top:0;overflow-y:auto;scroll-padding-block:60px 75px;overflow-wrap:anywhere}
+.strategy-top {position:sticky;top:0;z-index:2;background:var(--card);padding-top:9px;border-bottom:1px solid var(--line)}
+.strategy-top h2 {margin:0;font-size:21px;letter-spacing:-.03em}
+#strategy-dialog .text-button {padding-inline:6px}
+#strategy-body p {color:var(--muted);line-height:1.5}
+.strategy-model,.strategy-rule {margin:12px 0;padding:14px 15px 8px;border:1px solid var(--line);border-radius:17px}
+.strategy-model.chosen {border-color:var(--blue);background:var(--wash)}
+.strategy-model>div span {background:var(--positive-bg);color:var(--green);padding:5px 10px;font-size:12px;border-radius:20px;font-weight:650}
+.strategy-model>div strong {font-size:18px;letter-spacing:-.025em}
+.strategy-model small,.strategy-score small,.strategy-history small {display:block;line-height:1.45;margin:4px 0}
+.strategy-actions {justify-content:flex-start;flex-wrap:wrap;margin-top:8px}
+.strategy-actions button {min-width:44px;min-height:44px}
+.strategy-actions [data-remove] {margin-left:auto;color:var(--red)}
+.strategy-save {position:sticky;bottom:-1px;background:var(--card);padding:8px 0;justify-content:space-between}
+.strategy-save button:last-child {flex:1}
+.strategy-revision {padding:10px 0;border-top:1px solid var(--line)}
+.strategy-revision small {font-size:12px}
+.strategy-history ol {font-size:14px;padding-left:22px}
+.strategy-history li {margin:10px 0}
+.strategy-help {margin:10px 0}
+#strategy-message {color:var(--blue-text);margin:6px 0}
+.strategy-rule {background:var(--soft);padding:6px 12px;margin:10px 0}
+.strategy-rule summary,.strategy-history summary,.strategy-score summary,.strategy-model summary,.strategy-help summary {
+  cursor:pointer;min-height:44px;padding:12px 0;line-height:1.45;color:var(--blue-text);font-size:14px;font-weight:600;
+}
+.strategy-rule summary b {color:var(--ink);font-weight:600}
+.strategy-rule summary span {color:var(--blue-text);margin-right:5px}
+.strategy-rule select:disabled {opacity:1;color:var(--muted)}
+.strategy-rule input,.strategy-rule select {font-size:16px;margin-top:5px;padding-inline:8px}
+.strategy-grid,.strategy-counts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.strategy-grid label {margin:3px 0}
+.strategy-grid .strategy-check {align-self:end;display:flex;align-items:center;gap:7px;min-height:44px;color:var(--ink)}
+.strategy-grid .strategy-check input {height:21px;width:21px;min-height:21px;margin:0;accent-color:var(--blue)}
+.strategy-score {margin:8px 0 4px;padding:0 14px;background:var(--soft);border-radius:14px;overflow-wrap:anywhere}
+.strategy-score[open] {padding-bottom:12px}
+.strategy-counts span {font-size:13px;font-weight:500;padding:10px 8px;border-radius:10px;background:var(--card);color:var(--muted)}
+.strategy-counts b {display:block;font-size:19px;color:var(--ink);margin-top:5px}
+.strategy-score p,.strategy-score .strategy-item {font-size:14px;line-height:1.4}
+.strategy-item {border-top:1px solid var(--line);padding:10px 0}
+.strategy-item b,.stock-card .strategy-result {display:block;font-weight:600;overflow-wrap:anywhere;grid-column:1/-1;color:var(--muted)}
+.strategy-item[data-state=ok] b,.stock-card .strategy-result[data-state=ok] {color:var(--green)}
+.strategy-item[data-state=fail] b,.stock-card .strategy-result[data-state=fail] {color:var(--red)}
+@media(max-width:380px){
+  .strategy-grid {grid-template-columns:1fr}
+  .strategy-tools {flex-wrap:wrap}
+  .strategy-tools select {min-width:100%}
+  #strategy-dialog {padding-inline:14px}
+  .strategy-save button {font-size:14px;padding-inline:8px}
+}
