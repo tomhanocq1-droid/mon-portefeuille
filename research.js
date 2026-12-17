@@ -88,12 +88,12 @@ async function fetchSEC() {
     $('sec-coverage').textContent = progress.analyzed.toLocaleString('fr-FR')+' / '+progress.total.toLocaleString('fr-FR')+' analysés · '+progress.pending+' à traiter · '+progress.unmapped+' sans correspondance SEC';
     const age = data.generatedAt ? Math.floor((Date.now() - Date.parse(data.generatedAt)) / 86400000) : null;
     $('research-status').textContent = data.generatedAt ? 'Données du ' + new Date(data.generatedAt).toLocaleDateString('fr-FR') + (age > 8 ? ' · Mise à jour en retard.' : ' · Classement par score.') : 'Traitement SEC en attente de sa première exécution.';
-    drawResearch();return true;
+    drawResearch();document.dispatchEvent(new Event('mp-catalog'));return true;
   } catch (error) {
     $('research-status').textContent = (secData ? 'Dernier catalogue conservé. ' : 'Catalogue indisponible. ') + safeError(error);
     if (!secData) $('sec-coverage').textContent = 'Première collecte SEC en attente';
     drawResearch();return false;
-  } finally { loadingSEC=false; $('research-refresh').disabled=false;if(!secData)drawResearch();document.dispatchEvent(new Event('mp-catalog')); }
+  } finally { loadingSEC=false; $('research-refresh').disabled=false;if(!secData)drawResearch(); }
 }
 function toggleWatch(symbol) {
   try { const next = { ...s, watch: s.watch.includes(symbol) ? s.watch.filter(x => x !== symbol) : [...s.watch, symbol] }; save(next); s = next; drawResearch(); drawCalendar(); document.dispatchEvent(new Event("mp-watch")); feedbackOnTap(); } catch (e) { alert(safeError(e)); }

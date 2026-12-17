@@ -114,6 +114,7 @@ try{
   await q.locator('.radar-warn').filter({hasText:'suivi suspendu'}).waitFor();
   await q.locator('#radar-refresh').click();await q.waitForFunction(()=>!document.getElementById('radar-refresh').disabled);
   const oldReference=(await data(q)).baselines.find(b=>b.security.symbol==='SYN');
+  assert.deepEqual(oldReference,previousReference,'la suspension doit conserver la référence complète de la position de test');
   check(oldReference.security.cik===112233&&oldReference.at===previousReference.at,'changement de CIK persistant, référence conservée et comparaison suspendue');
   check(providers.length===0,'aucun appel de cotation ou de calendrier supplémentaire');
   check(errors.length===0,'aucune exception JavaScript '+errors.join(', '));

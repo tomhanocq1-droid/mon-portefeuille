@@ -26,6 +26,13 @@ test('Radar · première collecte sans franchissement fictif, même sous la cibl
   assert.equal(base.events.length,0);assert.equal(base.baselines[0].price.value,90);
   assert.equal(next(base,{quote:quote(90)}).events.length,0);
 });
+test('Radar · la vérification progresse sans redater une référence issue du cache',()=>{
+  const base=first({quote:quote(130)}),again=next(base,{quote:quote(130)},at+3600000);
+  assert.equal(again.checkedAt,at+3600000);assert.deepEqual(again.baselines,base.baselines);
+  const updated=next(again,{quote:quote(128,at+4100000)},at+4200000);
+  assert.equal(updated.baselines[0].at,at+4200000);
+  assert.equal(updated.baselines[0].price.at,at+4100000);
+});
 test('Radar · cible personnelle, marge dans les deux sens et écart significatif',()=>{
   const a=first({quote:quote(130)}),b=next(a,{quote:quote(95,at+1)});
   assert.ok(find(b,'target'));assert.ok(find(b,'safetyUp'));assert.ok(find(b,'gap'));

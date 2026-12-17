@@ -15,7 +15,7 @@ Les positions ouvertes, les favoris Nasdaq, les thèses actives et les scénario
 
 Le rapprochement repose sur la place XNAS, le symbole et l’identifiant CIK de la SEC. Un symbole absent du catalogue ou sans CIK exploitable ne produit pas de comparaison automatique. Les relevés d’émetteurs différents restent séparés. En cas de disparition ou de changement du CIK, la dernière référence personnelle est conservée et la comparaison est suspendue. La rubrique Mes références le signale. Les thèses clôturées et archivées conservent leurs révisions et ne déclenchent plus de surveillance personnelle. Une position toujours détenue ou une entreprise en favori reste suivie.
 
-L’application vérifie les observations au démarrage, au retour au premier plan, lors de la réception d’un catalogue et lors des mises à jour de la fiche, du portefeuille, du calendrier et des convictions. La date de vérification est locale. Le cours et les comptes possèdent leurs propres dates, consultables dans les références et les détails de l’événement.
+L’application vérifie les observations au démarrage, au retour au premier plan, lors de la réception d’un catalogue et lors des mises à jour de la fiche, du portefeuille, du calendrier et des convictions. La date de vérification est locale. Une relecture à l’identique conserve la date de la référence, et un échec réseau ne signale pas de nouveau catalogue. Le cours et les comptes possèdent leurs propres dates, consultables dans les références et les détails de l’événement.
 
 ## Règles de comparaison
 

@@ -91,8 +91,11 @@
         reviewedAt:valid?reviewedAt:null};
     }
     if(input.split)price=null;
-    return {security:sec,scope,at:now,version:v?.id??null,financial,detail,price,reviewedAt,expired,
+    const observation={security:sec,scope,at:prior?.at??now,version:v?.id??null,financial,detail,price,reviewedAt,expired,
       stale:oldAccounts(financial,now),earnings:input.earnings||null};
+    // Checking a cache entry does not change the acquisition time of an observation.
+    if(prior&&JSON.stringify(observation)===JSON.stringify(prior))return prior;
+    return {...observation,at:now};
   }
   function quality(b){
     const f=b?.financial;
@@ -209,7 +212,7 @@
           fromPeriod:old?.periodEnd||null,toPeriod:f?.periodEnd||null,fromAt:old?.sourceAt||null,toAt:f?.sourceAt||null,
           ...Object.fromEntries(['fromPeriod','toPeriod','fromAt','toAt'].filter(k=>Object.hasOwn(meta,k)).map(k=>[k,meta[k]]))});
       }
-      if(before){
+      if(before&&before!==curr){
         financialChanges(before,curr,v,emit);
         priceChanges(before,curr,emit);
         if(!before.expired&&curr.expired&&curr.reviewedAt===before.reviewedAt)
