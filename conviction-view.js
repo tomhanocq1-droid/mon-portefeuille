@@ -171,6 +171,7 @@
         if(saved&&saved.updatedAt!==session.persistedAt)throw Error('Le brouillon a changé dans un autre onglet.');
         return C.saveVersion(d,draft,snapshot);
       });
+      document.dispatchEvent(new Event('mp-thesis-saved'));
       retained.delete(draft.id);if(editor===session){detail(thesisFor(draft.security));message('Version enregistrée sur cet appareil.');}
     } catch(e){if(editor===session){message(draftError(e));$('thesis-save').disabled=false;}}
   }
@@ -323,7 +324,7 @@
     if(outstandingWrites||retained.size){event.preventDefault();event.returnValue='';}
   });
   window.addEventListener('storage',e=>{if(e.key===P.KEY){load();drawList();if(reading&&dialog.open)drawDetail();}});
-  window.MPConvictionUI={has:row=>!!thesisFor(C.instrument(row)),fromCompany,reference,setReference,reopen};
+  window.MPConvictionUI={review:sec=>{const t=thesisFor(sec);if(t&&!issue)revision(t);else notifyUser('Thèse indisponible sur cet appareil.');},has:row=>!!thesisFor(C.instrument(row)),fromCompany,reference,setReference,reopen};
   drawList();
   if(doc.theses.length&&!issue&&!document.hidden)loadSEC();
 })();

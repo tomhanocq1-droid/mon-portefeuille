@@ -224,7 +224,7 @@ function valuationCriterion(){
   }
   $('company-dialog').addEventListener('close',()=>{if($('company-dialog').open)return;serial++;current?.controller.abort();current=null;document.dispatchEvent(new Event('mp-analysis'));});
   $('valuation-threshold').value=state.threshold*100;
-  $('valuation-settings').onsubmit=e=>{e.preventDefault();const raw=$('valuation-threshold').value, threshold=raw.trim()===''?NaN:Number(raw)/100;if(!MPV.finite(threshold)||threshold<0||threshold>=1){$('valuation-settings-status').textContent='Choisis un seuil entre 0 % inclus et 100 % exclu.';return}try{write({...state,threshold});$('valuation-settings-status').textContent='Seuil enregistré.';drawResearch()}catch(e){$('valuation-settings-status').textContent=safeError(e)}};
+  $('valuation-settings').onsubmit=e=>{e.preventDefault();const raw=$('valuation-threshold').value, threshold=raw.trim()===''?NaN:Number(raw)/100;if(!MPV.finite(threshold)||threshold<0||threshold>=1){$('valuation-settings-status').textContent='Choisis un seuil entre 0 % inclus et 100 % exclu.';return}try{write({...state,threshold});document.dispatchEvent(new Event('mp-analysis'));$('valuation-settings-status').textContent='Seuil enregistré.';drawResearch()}catch(e){$('valuation-settings-status').textContent=safeError(e)}};
   $('dcf-export').onclick=()=>{const url=URL.createObjectURL(new Blob([storageIssue&&analysisOriginal?analysisOriginal:JSON.stringify({version:4,...state},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='hypotheses-dcf.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   function thesisContext() {
     if(!current)return null;

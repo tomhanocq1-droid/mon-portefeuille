@@ -1,5 +1,5 @@
 /* Navigation and local display preferences. History stores view and selection identifiers on this device. */
-const pages = ['home', 'screener', 'favorites', 'calendar', 'transactions', 'settings'];
+const pages = ['home', 'screener', 'radar', 'favorites', 'calendar', 'transactions', 'settings'];
 const scrollPositions = new Map();
 let activePage = 'home', positionId = null, viewRevision = 0;
 const pageControl = name => document.querySelector('nav [data-tab="'+name+'"]');

@@ -42,7 +42,7 @@ try{
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='migration-test'}),'catalogue SEC mis en cache préservé pendant la mise à jour');
  const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
- check(keys.some(k=>k.endsWith('refresh-report.js?v='+version))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ check(['radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();
