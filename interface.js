@@ -148,7 +148,7 @@ for(const evt of ['mp-catalog','mp-watch','mp-calendar','mp-portfolio','mp-keys'
 }
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 const initial=history.state?.mpPage||(location.hash==='#portefeuille'?'home':'discovery');
-history.replaceState({mpPage:initial},'');displayPage(initial);
+history.replaceState({mpPage:initial},'',location.hash==='#portefeuille'?location.pathname+location.search:location.href);displayPage(initial);
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
   let start=null;
   document.addEventListener('touchstart',e=>{

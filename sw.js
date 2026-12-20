@@ -28,6 +28,8 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 })()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url), base = new URL('./', self.location.href);
+  // A local view fragment is not part of the asset identity. Keep every query parameter.
+  url.hash='';
   const rawSEC = url.origin === 'https://raw.githubusercontent.com' && /^\/tomhanocq1-droid\/mon-portefeuille\/main\/data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(url.pathname);
   if (event.request.method !== 'GET' || (url.origin !== base.origin && !rawSEC)) return;
   if(url.origin===base.origin&&!url.pathname.startsWith(base.pathname))return;
@@ -38,7 +40,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(sec ? SEC_CACHE : CACHE);
     // Serve one coherent shell version; activation replaces the full shell atomically.
-    if (shell) return (await cache.match(event.request)) || fetch(event.request);
+    if (shell) return (await cache.match(url.href)) || fetch(event.request);
     try {
       const response = await fetch(event.request, { cache: 'no-cache' });
       if (response.ok) try { await cache.put(event.request, response.clone()); } catch { /* A full disposable cache must not discard a valid network response. */ }
