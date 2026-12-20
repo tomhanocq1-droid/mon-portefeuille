@@ -1,0 +1,62 @@
+name: Analyse quotidienne V7
+on:
+  schedule:
+    - cron: '55 7 * * *'
+      timezone: Europe/Paris
+    - cron: '32 8 * * *'
+      timezone: Europe/Paris
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Enregistrer le rapport du jour sur la branche principale
+        type: boolean
+        default: false
+  push:
+    branches: [codex/analyste-v7]
+permissions:
+  contents: read
+concurrency:
+  group: discovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event.repository.private == false && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/*.test.mjs
+      - name: Générer deux fois le rapport réel sans modifier le dépôt
+        run: node scripts/discover.mjs --verify
+  publish:
+    needs: verify
+    if: >-
+      always() && !cancelled() && github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish && needs.verify.result == 'success'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - run: node --test tests/*.test.mjs
+      - name: Lecture des comptes publics et sélection unique du jour de Paris
+        run: node scripts/discover.mjs
+      - name: Enregistrer exclusivement les rapports publics
+        run: |
+          set -eu
+          git add -- data/discovery
+          if git diff --cached --quiet; then exit 0; fi
+          if git diff --cached --name-only | grep -Ev '^data/discovery/(index|[0-9]{4}-[0-9]{2}-[0-9]{2})\.json$'; then exit 1; fi
+          if git diff --cached --name-only --diff-filter=MD | grep -v '^data/discovery/index.json$'; then exit 1; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'data: analyse publique du jour [skip ci]'
+          git pull --rebase origin main
+          git push origin HEAD:main
