@@ -77,6 +77,16 @@ test('V7 · aucune donnée privée dans le rapport ou le suivi',()=>{
   assert.equal(index.latest.selection.reference,null);assert.ok(D.validIndex(index));
   assert.equal(D.validIndex({...index,days:[]}),false);
 });
+test('V7 · rejet d’un index incomplet avant remplacement de la copie hors ligne',()=>{
+  const base=generate(input(),null,at);
+  for(const damage of [
+    x=>x.latest.selection.scenarios.reverse(),x=>x.watch[0].checks.pop(),
+    x=>x.days[0].selection.symbol='OTHER',x=>x.latest.selection.collectedAt='2027-01-02T00:00:00Z',
+    x=>x.latest.updates=[{before:{},after:{},events:[{type:'quarter',note:'x'}]}]
+  ]){
+    const damaged=structuredClone(base);damage(damaged);assert.equal(D.validIndex(damaged),false);
+  }
+});
 test('V7 · dérives, nouveaux comptes et dédoublonnage des changements',()=>{
   const before=generate(input(),null,at).watch[0];
   const after={...before,periodEnd:'2027-09-30',checks:[false,null,...before.checks.slice(2)],margin:.20,fcf:12,central:12};

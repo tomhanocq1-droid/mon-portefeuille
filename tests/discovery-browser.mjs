@@ -25,8 +25,8 @@ async function setup(ctx,state=seed){
   await p.route(/^https:\/\//,r=>{const host=new URL(r.request().url()).hostname;providers.push(host);
     if(host==='api.twelvedata.com'&&state.key==='TEST_PLACEHOLDER')return r.fulfill({status:429,headers:{'Access-Control-Allow-Origin':'*'},json:{status:'error',code:429}});
     return r.abort();});
-  await p.route('**/data/discovery/index.json',r=>{
-    if(mode==='network')return r.abort();
+  await ctx.route('**/data/discovery/index.json',r=>{
+    if(mode==='network')return r.fulfill({status:503,json:{error:'unavailable'}});
     if(mode==='quota')return r.fulfill({status:429,json:{error:'quota'}});
     if(mode==='corrupt')return r.fulfill({json:{schema:1,latest:{}}});
     if(mode==='none'){
@@ -69,6 +69,7 @@ try{
     check(await el('[data-horizon="'+h+'"]').getAttribute('aria-pressed')==='true'&&(await el('#d-history').innerText()).includes('à venir'),'horizon sans performance inventée '+h);
   }
   await tab('agenda');check(await el('#cal-grid button').count()>=28&&await el('[data-scope=discovery]').getAttribute('aria-pressed')==='true','calendrier des sélections');
+  check(await el('#cal-filters button').evaluateAll(bs=>bs.length===5&&bs.every(e=>e.getBoundingClientRect().right<=innerWidth&&e.clientHeight>=44)),'cinq filtres visibles sans balayage horizontal');
   await shot('calendrier');
   for(const width of [320,375,402]){
     await p.setViewportSize({width,height:874});
@@ -79,9 +80,23 @@ try{
   await tap('#analysis-return');await el('.d-hero').waitFor();
   assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1'))),seed);
   check(providers.length===0,'stockage identique et aucune cotation sans clé');
+  check(await p.evaluate(async()=>{
+    const store=await caches.open('mp-public-discovery-v7');
+    const res=await store.match(new URL('./data/discovery/index.json',location.href));
+    return !!res&&MPDiscovery.validIndex(await res.json());
+  }),'dernier rapport en cache validé avant les essais de panne');
   for(const problem of ['network','corrupt','quota']){
-    mode=problem;await p.reload();
-    await el('#d-status').filter({hasText:'conservée'}).waitFor();
+    mode=problem;
+    const requested=p.waitForResponse(r=>r.url().endsWith('/data/discovery/index.json'));
+    await p.reload();
+    const res=await requested;
+    assert.equal(res.status(),{network:503,corrupt:200,quota:429}[mode]);
+    await p.waitForFunction(()=>!document.getElementById('d-refresh').disabled);
+    const info=await p.evaluate(async()=>({status:document.getElementById('d-status').textContent,
+      active:history.state?.mpPage,cached:await caches.has('mp-public-discovery-v7'),
+      retry:!!document.querySelector('[data-retry]'),visible:document.visibilityState}));
+    assert.match(info.status,/conservée/,JSON.stringify(info));
+    assert.ok(await el('#d-status').isVisible());
     check(await el('.d-hero').isVisible()&&await el('#d-refresh').isEnabled(),'dernière analyse valide préservée '+problem);
   }
   await ctx.close();

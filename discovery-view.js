@@ -17,6 +17,8 @@
   const blank=(name,hint)=>'<section class="d-empty"><h2>'+esc(name)+'</h2><p>'+esc(hint)+'</p></section>';
   const personal=x=>companyIndex.get(x.symbol)?.cik===x.cik;
   const quote=x=>{
+    const row=companyIndex.get(x.symbol);
+    if(row?.splitAfterPeriod||row?.shareBasisRisk)return null;
     const q=MPMarket.peek(x.symbol);
     return personal(x)&&q?.symbol===x.symbol&&MPV.quoteUsable(q,'USD')?q:null;
   };
@@ -147,7 +149,7 @@
       (marksIssue?'<p>'+esc(marksIssue)+'</p>':'')+(stateText()?'<p>'+esc(stateText())+'</p>':'')+
       title('Toutes les analyses',dates.length+(dates.length>1?' jours':' jour'))+
       dates.slice(0,historyLimit).map(d=>{
-        const pick=d.selection,res=stats.results.find(r=>r.day===d.day),ref=marks.items.find(a=>a.day===d.day);
+        const pick=d.selection,res=stats.results.find(r=>r.day===d.day),ref=pick&&marks.items.find(a=>a.day===d.day&&id(a)===id(pick));
         return '<button class="d-archive" data-report="'+d.day+'"><span><small>'+date(d.day)+'</small><strong>'+esc(pick?.name||'Sans sélection')+'</strong><small>'+
           esc(pick?pick.symbol+' · '+pick.category+' · '+d.method:d.method)+'</small>'+(pick?'<small>Référence · '+(ref?dollars(ref.start.price):'indisponible')+(res?' · '+pct(res.change):'')+'</small>':'')+
           '</span><b>'+(pick?fmt(pick.score)+'/100':'')+' ›</b></button>';
@@ -165,7 +167,7 @@
       const previous=q?q.prior:a,current=q?q.current:b;
       const metric=(label,k,format)=>'<tr><th>'+label+'</th><td>'+format(previous?.[k])+'</td><td>'+format(current[k])+'</td></tr>';
       return '<section>'+title(b.symbol,quarterly?'10-Q':'Exercice')+list(u.events.map(e=>e.title+' · '+e.note))+
-        '<table><thead><tr><th>USD</th><th>'+date(previous?.end||a.periodEnd)+'</th><th>'+date(current.end||b.periodEnd)+'</th></tr></thead><tbody>'+
+        '<table><thead><tr><th>USD</th><th>'+date(q?previous?.end:a.periodEnd)+'</th><th>'+date(current.end||b.periodEnd)+'</th></tr></thead><tbody>'+
         metric('CA',q?'sales':'revenue',money)+metric('Marge op.','margin',pct)+metric('Bénéfice',q?'income':'netIncome',money)+metric('FCF','fcf',money)+
         (q?'':metric('DCF indicatif','central',dollars))+'</tbody></table><small>'+(q?'Dépôt du '+date(q.filed)+'. Les critères annuels et le DCF restent fondés sur le dernier exercice complet.':'Comptes annuels SEC.')+
         ' Consensus indisponible.</small></section>';
@@ -345,6 +347,9 @@
     if(activePage==='discovery'&&index.latest.selection&&$('d-market'))$('d-market').innerHTML=marketBlock(index.latest.selection);
   });
   window.addEventListener('online',()=>void refresh(true));
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted||!lastAttempt)void refresh();
+  });
   setInterval(()=>{if(!document.hidden&&researchPages.includes(activePage))void refresh();},15*60000);
   loadMarks();
   window.MPDiscoveryUI={report,refresh,symbols:()=>index?.watch.map(x=>x.symbol)||[]};

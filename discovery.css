@@ -96,3 +96,9 @@
  #report-dialog th,#report-dialog td{font-size:11px}
 }
 @media(min-width:650px){.d-identity h2{font-size:38px}.d-hero-stats{padding-top:19px}.v7 .d-hero,.v7 section{padding:24px}}
+
+/* Keep all five calendar scopes within reach, even on narrow screens. */
+#cal-filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible}
+#cal-filters button{grid-column:span 2;min-width:0;min-height:44px;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#cal-filters button:nth-child(-n+2){grid-column:span 3}
+@media(min-width:650px){#cal-filters{display:flex}#cal-filters button{flex:1;padding-inline:5px}}
