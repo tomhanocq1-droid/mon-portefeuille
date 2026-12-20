@@ -41,7 +41,7 @@ export function buildReport({row,detail:d,rank},at){
   const business=adobe?'Adobe développe des logiciels de création, de gestion de documents et de personnalisation des expériences numériques.':null;
   const sources=new Map();
   for(const period of d.annual.slice(0,6))for(const item of Object.values(period?.inputs||{})){
-    if(/^\d{10}-\d{2}-\d{6}$/.test(item?.accession)&&M.validDate(item.filed))sources.set(item.accession,{accession:item.accession,filed:item.filed,form:item.form});
+    if(/^\d{10}-\d{2}-\d{6}$/.test(item?.accession)&&M.validDate(item.filed)&&['10-K','10-K/A','20-F','20-F/A','40-F','40-F/A'].includes(item.form))sources.set(item.accession,{accession:item.accession,filed:item.filed,form:item.form});
   }
   return {symbol:row.symbol,name:(d.issuerName||row.name.split(' - ')[0]).slice(0,120),cik:row.cik,exchange:'XNAS',
     business,industry:d.profile?.industry||null,sector:d.profile?.sector||null,currency:'USD',periodEnd:a.end,collectedAt:d.updatedAt,method:D.method,

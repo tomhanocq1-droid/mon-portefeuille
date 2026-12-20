@@ -1,4 +1,5 @@
 /* 10-Q exact durations only. Compare like periods, never mix year-to-date with a single quarter. */
+import M from '../core.js';
 const days=(b,a)=>(Date.parse(b)-Date.parse(a))/86400000;
 const tags={
   sales:['RevenueFromContractWithCustomerExcludingAssessedTax','RevenueFromContractWithCustomerIncludingAssessedTax','Revenues','SalesRevenueNet'],
@@ -27,6 +28,21 @@ export function interim(payload,now=new Date()){
   }
   const current=calculate(recent),prior=calculate(previous);
   if(!(current.sales>0))return null;
+  return publicQuarter({end:recent.end,filed:recent.filed,current,prior},limit);
+}
+// Rebuild all visible fields from validated SEC facts, including the comparison text.
+export function publicQuarter(q,limit){
+  if(!M.validDate(q?.end)||!M.validDate(q.filed)||q.end>q.filed||q.filed>limit)return null;
+  const period=p=>{
+    if(!M.validDate(p?.start)||!M.validDate(p.end)||days(p.end,p.start)<76||days(p.end,p.start)>100)return null;
+    const value=k=>Number.isFinite(p[k])?p[k]:null;
+    return {start:p.start,end:p.end,sales:value('sales'),income:value('income'),margin:value('margin'),fcf:value('fcf')};
+  };
+  const current=period(q.current);
+  if(!current||current.end!==q.end||!(current.sales>0))return null;
+  let prior=period(q.prior);
+  if(prior&&(days(q.end,prior.end)<345||days(q.end,prior.end)>385||
+      Math.abs(days(current.end,current.start)-days(prior.end,prior.start))>7))prior=null;
   const fmt=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:1,signDisplay:'exceptZero'});
   const lines=[];
   if(prior){
@@ -35,5 +51,5 @@ export function interim(payload,now=new Date()){
     }
     if([current.margin,prior.margin].every(Number.isFinite))lines.push('Marge opérationnelle '+fmt(100*(current.margin-prior.margin))+' pts');
   }
-  return {end:recent.end,filed:recent.filed,current,prior,summary:lines.length?'Sur un an · '+lines.join(' · '):'Comparaison annuelle indisponible.'};
+  return {end:q.end,filed:q.filed,current,prior,summary:lines.length?'Sur un an · '+lines.join(' · '):'Comparaison annuelle indisponible.'};
 }

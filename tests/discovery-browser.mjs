@@ -69,6 +69,7 @@ try{
     check(await el('[data-horizon="'+h+'"]').getAttribute('aria-pressed')==='true'&&(await el('#d-history').innerText()).includes('à venir'),'horizon sans performance inventée '+h);
   }
   await tab('agenda');check(await el('#cal-grid button').count()>=28&&await el('[data-scope=discovery]').getAttribute('aria-pressed')==='true','calendrier des sélections');
+  await shot('calendrier');
   for(const width of [320,375,402]){
     await p.setViewportSize({width,height:874});
     for(const k of ['discovery','monitor','archive','agenda']){await tab(k);check(await fit(),k+' à '+width+' points');}

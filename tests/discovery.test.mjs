@@ -67,9 +67,13 @@ test('V7 · dédoublonnage par émetteur, même après changement de symbole',()
 });
 test('V7 · aucune donnée privée dans le rapport ou le suivi',()=>{
   const secret='SYNTHETIC_PRIVATE_SENTINEL';
-  const d={...detail,key:secret,fhKey:secret,assets:secret,annual:detail.annual.map(a=>({...a,trades:[secret]}))};
+  const d={...detail,key:secret,fhKey:secret,assets:secret,
+    annual:detail.annual.map(a=>({...a,trades:[secret],inputs:{x:{filed:'2026-10-31',accession:'0001234567-26-123456',form:{key:secret}}}})),
+    interim:{end:'2026-09-30',filed:'2026-11-05',key:secret,summary:secret,current:{start:'2026-07-01',end:'2026-09-30',sales:1,assets:secret},prior:null}};
   const index=generate(input({...row,watch:[secret],fmpKey:secret},d),null,at);
+  assert.equal(index.watch[0].quarter.current.sales,1);
   assert.equal(JSON.stringify(index).includes(secret),false);
+  assert.equal(generate(input(row,{...d,interim:{...d.interim,filed:'2027-01-03'}}),null,at).watch[0].quarter,null);
   assert.equal(index.latest.selection.reference,null);assert.ok(D.validIndex(index));
   assert.equal(D.validIndex({...index,days:[]}),false);
 });

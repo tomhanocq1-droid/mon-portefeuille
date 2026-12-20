@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import M from '../core.js';
 import D from '../discovery.js';
 import {buildReport} from './discovery-report.mjs';
-const DAY=86400000;
+import {publicQuarter} from './interim.mjs';
 const id=x=>x.symbol+':'+x.cik;
 const small=s=>s&&({symbol:s.symbol,cik:s.cik,name:s.name,score:s.score,category:s.category,periodEnd:s.periodEnd});
 const optional=async file=>{try{return JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}};
@@ -34,7 +34,7 @@ function observe(previous,candidate,day,at){
   return {symbol:row.symbol,cik:row.cik,name:previous?.name||row.name.split(' - ')[0],first:previous?.first||day,
     periodEnd:annual.end,checked:day,sourceAt:row.updatedAt,checks:rank.checks,numbers:row.values,
     central,margin:annual.operatingMargin,fcf:annual.fcf,revenue:annual.revenue,netIncome:annual.netIncome,
-    quarter:detail.interim||previous?.quarter||null,comparable:!detail.splitAfterPeriod&&!detail.shareBasisRisk&&!detail.splitDetected};
+    quarter:publicQuarter(detail.interim,new Date(at).toISOString().slice(0,10))||previous?.quarter||null,comparable:!detail.splitAfterPeriod&&!detail.shareBasisRisk&&!detail.splitDetected};
 }
 export function updates(before,after,day){
   if(!before||id(before)!==id(after))return [];
