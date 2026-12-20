@@ -3,6 +3,19 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {run,collect,generate} from './discovery-ledger.mjs';
 import D from '../discovery.js';
+function sameReport(expected,actual,path='rapport'){
+  if(expected===actual)return;
+  // Floating-point exponentiation can differ by a few ULPs between JS runtimes.
+  if(path.endsWith('.perShare')&&Number.isFinite(expected)&&Number.isFinite(actual)&&Math.abs(expected-actual)<1e-9){
+    console.log('Écart numérique DCF',path,Math.abs(expected-actual));
+    return;
+  }
+  if(expected&&actual&&typeof expected==='object'&&typeof actual==='object'&&Array.isArray(expected)===Array.isArray(actual)){
+    for(const key of new Set([...Object.keys(expected),...Object.keys(actual)]))sameReport(expected[key],actual[key],path+'.'+key);
+    return;
+  }
+  throw Error('Rapport initial non reproductible · '+path);
+}
 const verify=process.argv.includes('--verify');
 const now=Date.now();
 if(verify){
@@ -22,7 +35,7 @@ if(verify){
     console.log('Essai indépendant',day,counts,selection?.symbol||'aucune sélection',selection?.score??'');
     if(saved.latest.day===day&&saved.latest.catalogAt===first.index.latest.catalogAt){
       const reproduced=generate(await collect('data/sec',Date.parse(saved.latest.createdAt)),null,Date.parse(saved.latest.createdAt));
-      if(saved.days.length===1&&JSON.stringify(saved.latest)!==JSON.stringify(reproduced.latest))throw Error('Rapport initial non reproductible.');
+      if(saved.days.length===1)sameReport(saved.latest,reproduced.latest);
     }else if(saved.latest.day<day){
       generate(await collect('data/sec',now),saved,now);
     }
