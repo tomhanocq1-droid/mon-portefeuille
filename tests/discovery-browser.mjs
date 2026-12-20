@@ -22,7 +22,9 @@ async function setup(ctx,state=seed){
   await p.clock.install({time:new Date(stamp+1000)});
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   await p.addInitScript(s=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(s));},state);
-  await p.route(/^https:\/\//,r=>{providers.push(new URL(r.request().url()).hostname);return r.abort();});
+  await p.route(/^https:\/\//,r=>{const host=new URL(r.request().url()).hostname;providers.push(host);
+    if(host==='api.twelvedata.com'&&state.key==='TEST_PLACEHOLDER')return r.fulfill({status:429,headers:{'Access-Control-Allow-Origin':'*'},json:{status:'error',code:429}});
+    return r.abort();});
   await p.route('**/data/discovery/index.json',r=>{
     if(mode==='network')return r.abort();
     if(mode==='quota')return r.fulfill({status:429,json:{error:'quota'}});
@@ -42,7 +44,10 @@ try{
   const fit=()=>p.evaluate(()=>[document.documentElement,...document.querySelectorAll('dialog[open],.v7:not(.hidden) section,#analysis-nav:not(.hidden) button')].every(e=>e.scrollWidth<=e.clientWidth+1));
   const shot=async label=>{await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:'test-results/v7-'+label+'-'+engine+'.png',animations:'disabled'});};
   await el('.d-hero').waitFor();
-  check(await el('nav:visible button').count()===4&&await el('#analysis-nav [aria-current=page]').innerText()==='Découverte','quatre onglets et découverte au démarrage');
+  const tabs=el('nav:visible button:visible');
+  assert.deepEqual(await tabs.evaluateAll(items=>items.map(b=>b.dataset.tab)),['discovery','monitor','archive','agenda']);
+  const active=el('#analysis-nav [aria-current=page] span');
+  check(await active.isVisible()&&(await active.innerText()).trim()==='Découverte','quatre onglets et découverte au démarrage');
   check((await el('.d-identity').innerText()).includes(pick.symbol)&&(await el('.d-identity').innerText()).includes('81,3'),'sélection SEC réelle et score exact');
   check((await el('.d-counts').innerText()).replace(/\s/g,'').includes(String(initial.counts.examined)),'couverture réelle');
   check(await fit(),'accueil sans débordement');
@@ -86,6 +91,13 @@ try{
   await q.locator('#d-body').filter({hasText:'Aucune nouvelle sélection'}).waitFor();
   check(await q.locator('.d-hero').count()===0,'aucun remplacement fictif en journée sans sélection');
   await next.close();
+  const limited=await browser.newContext(device);mode='ok';
+  const l=await setup(limited,{trades:[],assets:{},watch:[],key:'TEST_PLACEHOLDER',fhKey:'',snapshots:[]});
+  await l.locator('#d-market').filter({hasText:'Quota atteint'}).waitFor();
+  check(await l.locator('.d-hero').isVisible()&&await l.locator('#d-refresh').isEnabled(),'quota Twelve Data sans écran bloqué');
+  check(providers.length===1&&providers[0]==='api.twelvedata.com','une seule demande de cotation interceptée');
+  check(!(await l.locator('body').innerText()).includes('TEST_PLACEHOLDER'),'clé absente des messages');
+  await limited.close();
   check(errors.length===0,'aucune exception JavaScript '+errors.join(', '));
   console.log(count+' contrôles Découverte réussis sur '+engine+'.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

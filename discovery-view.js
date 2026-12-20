@@ -89,6 +89,24 @@
     return '<article class="d-event"><small>'+esc(e.symbol)+' · '+date(e.day)+'</small><strong>'+esc(e.title)+'</strong><p>'+esc(e.note)+'</p>'+
       '<button class="text-button" data-report="'+e.day+'">Comparer les données</button></article>';
   }
+  function valueReview(){
+    // Only re-evaluate existing personal positions in the analysis cache. No API fan-out.
+    const matches=[];
+    let analysis;
+    try{analysis=MPPrivate.readAnalysis();}catch{return '';}
+    if(!analysis)return '';
+    for(const [symbol,record] of Object.entries(analysis.companies)){
+      const row=companyIndex.get(symbol);
+      if(!row||!record.scenarios?.central?.confirmed)continue;
+      const d=MPCompany.cachedFacts(row),q=quote(row);
+      if(!q||D.coherence(row,d,Date.now()))continue;
+      const rank=D.rank(row,d,Date.now(),{quote:q,central:record.scenarios.central,threshold:analysis.threshold});
+      const match=rank.families.find(x=>x.category==='Value'&&x.score>=D.threshold);
+      if(match)matches.push('<button class="text-button" data-facts="'+esc(symbol)+'" data-issuer="'+row.cik+'">'+esc(symbol)+' · '+fmt(match.score)+'/100</button>');
+    }
+    return '<section>'+title('Value','Sur cet appareil')+(matches.join('')||'<p>Aucun dossier vérifiable avec les cours et DCF personnels actuels.</p>')+
+      '<small>Relecture des analyses disponibles. Une décote peut accompagner une activité en déclin. Vérifie les résultats avant toute décision.</small></section>';
+  }
   function drawWatch(){
     const el=$('d-watch'),note=stateText();
     if(!index){el.innerHTML=blank('Suivi automatique',note);return;}
@@ -100,18 +118,18 @@
       if(q&&x.central>0&&q.price>x.central*1.20&&x.checks.slice(0,6).filter(Boolean).length>=5)
         rich.push(x.symbol+' · '+dollars(q.price)+' contre '+dollars(x.central)+' simulés');
       const current=x.checked===index.latest.day;
-      const n=x.checks.slice(0,6).filter(v=>v===true).length;
+      const n=x.checks.slice(0,6).filter(v=>v===true).length,missing=x.checks.slice(0,6).filter(v=>v===null).length;
       return '<div class="d-watched"><button data-report="'+x.first+'"><span><strong>'+esc(x.symbol)+'</strong><small>'+esc(x.name)+'</small></span><b>'+n+'/6 ›</b></button>'+
-        '<small>'+(current?'Suivi depuis le '+date(x.first):'Suivi en attente · dernier relevé du '+date(x.checked))+' · '+(q?dollars(q.price)+' le '+time(q.at):'Cours non disponible')+'</small>'+
+        '<small>'+(current?'Suivi depuis le '+date(x.first):'Suivi en attente · dernier relevé du '+date(x.checked))+' · '+(q?dollars(q.price)+' le '+time(q.at):'Cours non disponible')+(missing?' · '+missing+(missing===1?' critère inconnu':' critères inconnus'):'')+'</small>'+
         '<button class="text-button" data-facts="'+esc(x.symbol)+'" data-issuer="'+x.cik+'">Fiche actuelle</button></div>';
     }).join('');
-    el.innerHTML=(note?'<p>'+esc(note)+'</p>':'')+'<section>'+title('Entreprises suivies',index.watch.length+' titres')+(companies||'<p>La première sélection apparaîtra ici.</p>')+
+    el.innerHTML=(note?'<p>'+esc(note)+'</p>':'')+'<section>'+title('Entreprises suivies',index.watch.length+(index.watch.length>1?' titres':' titre'))+(companies||'<p>La première sélection apparaîtra ici.</p>')+
       '<small>Liste de recherche distincte de tes positions et favoris. Les notes sur 6 portent sur les fondamentaux.</small></section>'+
       (movements.length?'<section><h2>Variation d’au moins 7 %</h2>'+list(movements)+'</section>':'')+
       '<section>'+title('Changements récents','Comptes SEC')+(index.events.slice(0,30).map(eventCard).join('')||'<p>Aucun changement détecté depuis le premier relevé.</p>')+'</section>'+
       '<section><h2>Qualité à prix élevé</h2>'+(rich.length?list(rich):'<p>Aucun dossier identifiable avec les cours disponibles.</p>')+
       '<small>Au moins cinq critères validés et cours supérieur de plus de 20 % au DCF central indicatif. Comparaison limitée aux cours récents présents sur cet appareil.</small></section>'+
-      '<button class="secondary wide" data-go="radar">Ouvrir mon Radar personnel</button>';
+      valueReview()+'<button class="secondary wide" data-go="radar">Ouvrir mon Radar personnel</button>';
   }
   function drawHistory(){
     const el=$('d-history');
@@ -120,14 +138,14 @@
     const dates=[...index.days].reverse();
     el.innerHTML='<section>'+title('Bilan théorique',stats.total+' sélection'+(stats.total===1?'':'s'))+
       '<div class="d-periods">'+F.horizons.map(h=>'<button data-horizon="'+h+'" aria-pressed="'+(h===horizon)+'">'+h+' j</button>').join('')+'</div>'+
-      '<p>'+stats.available+' mesure(s) sur '+stats.mature+' échéance(s) atteinte(s)</p>'+
+      (stats.mature?'<p>Performances mesurées · '+stats.available+' sur '+stats.mature+'</p>':'')+
       (stats.available?'<div class="d-counts">'+item('En hausse',pct(stats.positive))+item('Moyenne',pct(stats.average))+item('Médiane',pct(stats.median))+'</div>'+
         '<p>Meilleure · '+esc(stats.best.symbol)+' '+pct(stats.best.change)+'<br>Moins bonne · '+esc(stats.worst.symbol)+' '+pct(stats.worst.change)+'</p>'+
         Object.entries(stats.byCategory).filter(([,n])=>finite(n)).map(([k,n])=>item(k,pct(n))).join(''):
         '<p>'+(stats.mature?'Cours de référence ou de fin manquants.':'La première période complète reste à venir.')+'</p>')+
       '<details><summary>Conventions et limites</summary><p>Cours observés sur cet appareil, en USD, hors frais et dividendes. Référence disponible à la publication, conservée le jour même. Un cours manquant à l’échéance reste absent. Les fractionnements connus bloquent la comparaison.</p><p>Nasdaq-100 indisponible avec les droits de diffusion vérifiés.</p></details></section>'+
       (marksIssue?'<p>'+esc(marksIssue)+'</p>':'')+(stateText()?'<p>'+esc(stateText())+'</p>':'')+
-      title('Toutes les analyses',dates.length+' jours')+
+      title('Toutes les analyses',dates.length+(dates.length>1?' jours':' jour'))+
       dates.slice(0,historyLimit).map(d=>{
         const pick=d.selection,res=stats.results.find(r=>r.day===d.day),ref=marks.items.find(a=>a.day===d.day);
         return '<button class="d-archive" data-report="'+d.day+'"><span><small>'+date(d.day)+'</small><strong>'+esc(pick?.name||'Sans sélection')+'</strong><small>'+
@@ -214,7 +232,9 @@
     $('d-report-title').textContent='Analyse du '+date(day);
     el.innerHTML='<p role="status">Ouverture du rapport…</p>';
     openSheet('report-dialog',day);$('report-dialog').scrollTop=0;
-    const file=day+'.json',test=x=>D.validReport(x)&&x.day===day;
+    const file=day+'.json',entry=index.days.find(e=>e.day===day);
+    const test=x=>D.validReport(x)&&x.day===day&&x.method===entry.method&&x.selection?.cik===entry.selection?.cik&&
+      x.selection?.symbol===entry.selection?.symbol&&x.selection?.score===entry.selection?.score;
     try{
       let r=index.latest.day===day?index.latest:await cached(file,test);
       if(!r){
@@ -244,9 +264,14 @@
       if(token.signal.aborted||context!==index.latest)return;
       const x=context.selection;
       const due=marks.items.find(m=>F.horizons.some(h=>MP.dayDistance(D.date(Date.now()),m.day)===h&&!m.observations[h]));
-      // At most the current dossier and one due observation. Shared price cache and quota apply.
-      for(const target of [x&&context.day===D.date(Date.now())?x:null,due]){
-        if(!target||!personal(target)||token.signal.aborted)continue;
+      // One current price and at most one older issuer per refresh. Maturities take priority.
+      const oldest=index.watch.filter(w=>w.symbol!==x?.symbol&&personal(w)&&!quote(w))
+        .sort((a,b)=>(MPMarket.peek(a.symbol)?.at||0)-(MPMarket.peek(b.symbol)?.at||0))[0];
+      const targets=[x&&context.day===D.date(Date.now())?x:null,due||oldest];
+      const requested=new Set();
+      for(const target of targets){
+        if(!target||requested.has(target.symbol)||!personal(target)||token.signal.aborted)continue;
+        requested.add(target.symbol);
         if(target===x){quoteMessage='Consultation du cours…';if($('d-market'))$('d-market').innerHTML=marketBlock(x);}
         const q=await MPMarket.quote(target.symbol,{signal:token.signal});
         if(token.signal.aborted||context!==index.latest)return;
@@ -272,6 +297,8 @@
       }
       const candidate=await getJSON(base+'index.json');
       if(!D.validIndex(candidate)||Date.parse(candidate.latest.createdAt)>Date.now()+300000||
+        (index&&index.days.some((old,i)=>candidate.days[i]?.day!==old.day||candidate.days[i]?.selection?.cik!==old.selection?.cik||
+          candidate.days[i]?.selection?.score!==old.selection?.score))||
         (index&&(candidate.latest.day<index.latest.day||candidate.days.length<index.days.length)))throw Error();
       const different=index?.latest.day!==candidate.latest.day;
       if(different){cancelPrice();quoteMessage='';}
@@ -315,6 +342,7 @@
     const x=MPCompany.thesisContext()?.row;
     if(x&&index.watch.some(w=>id(w)===id(x)))void remember(x,quote(x));
     if(activePage==='monitor')drawWatch();
+    if(activePage==='discovery'&&index.latest.selection&&$('d-market'))$('d-market').innerHTML=marketBlock(index.latest.selection);
   });
   window.addEventListener('online',()=>void refresh(true));
   setInterval(()=>{if(!document.hidden&&researchPages.includes(activePage))void refresh();},15*60000);

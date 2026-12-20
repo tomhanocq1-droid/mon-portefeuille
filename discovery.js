@@ -96,17 +96,24 @@
     return r?.schema===1&&validDate(r.day)&&typeof r.method==='string'&&finite(Date.parse(r.createdAt))&&date(r.createdAt)===r.day&&
       n&&['total','examined','screened','qualified'].every(k=>Number.isSafeInteger(n[k])&&n[k]>=0)&&
       n.total>=n.examined&&n.examined>=n.screened&&n.screened>=n.qualified&&
-      Array.isArray(r.updates)&&(pick===null||symbol(pick?.symbol)&&Number.isSafeInteger(pick.cik)&&pick.cik>0&&
+      Array.isArray(r.updates)&&r.updates.every(u=>u?.before&&u.after&&Array.isArray(u.events)&&u.events.every(e=>typeof e?.note==='string'))&&
+      (pick===null||symbol(pick?.symbol)&&Number.isSafeInteger(pick.cik)&&pick.cik>0&&
         typeof pick.name==='string'&&Object.hasOwn(weights,pick.category)&&finite(pick.score)&&pick.score>=0&&pick.score<=100&&
         validDate(pick.periodEnd)&&Array.isArray(pick.checks)&&pick.checks.length===7&&pick.checks.every(v=>known(v)||v===null)&&
-        ['numbers','strengths','risks','review','factors','breakdown','scenarios','annual'].every(k=>Array.isArray(pick[k]))&&
-        pick.annual[0]?.end===pick.periodEnd&&pick.factors.length===6&&pick.breakdown.length===6&&pick.numbers.length===6);
+        ['numbers','strengths','risks','review','factors','breakdown','scenarios','annual','sources','weights'].every(k=>Array.isArray(pick[k]))&&
+        pick.annual.length===3&&pick.annual.every(a=>validDate(a?.end))&&pick.annual[0]?.end===pick.periodEnd&&
+        pick.factors.length===6&&pick.factors.every(f=>Number.isInteger(f?.known)&&Number.isInteger(f.total)&&f.known>=0&&f.known<=f.total)&&
+        pick.breakdown.length===6&&pick.breakdown.every(finite)&&pick.weights.length===6&&pick.weights.every(n=>finite(n)&&n>0)&&
+        pick.scenarios.length===3&&pick.scenarios.every(s=>['pessimistic','central','optimistic'].includes(s?.id)&&(s.perShare===null||finite(s.perShare)))&&
+        pick.sources.every(s=>s&&validDate(s.filed)&&typeof s.accession==='string')&&
+        pick.numbers.length===6&&pick.numbers.every(n=>finite(n)||n===null));
   }
   function validIndex(x){
     return x?.schema===1&&validReport(x.latest)&&Array.isArray(x.days)&&x.days.at(-1)?.day===x.latest.day&&
+      x.days.at(-1)?.selection?.cik===x.latest.selection?.cik&&x.days.at(-1)?.selection?.score===x.latest.selection?.score&&
       x.days.every((e,i)=>validDate(e?.day)&&(!i||x.days[i-1].day<e.day)&&(e.selection===null||
         symbol(e.selection?.symbol)&&Number.isSafeInteger(e.selection.cik)&&typeof e.selection.name==='string'&&finite(e.selection.score)))&&
-      Array.isArray(x.watch)&&x.watch.every(v=>symbol(v?.symbol)&&Number.isSafeInteger(v.cik)&&validDate(v.periodEnd)&&typeof v.name==='string'&&Array.isArray(v.checks))&&
+      Array.isArray(x.watch)&&x.watch.every(v=>symbol(v?.symbol)&&Number.isSafeInteger(v.cik)&&validDate(v.first)&&validDate(v.periodEnd)&&typeof v.name==='string'&&Array.isArray(v.checks))&&
       Array.isArray(x.events)&&x.events.every(e=>symbol(e?.symbol)&&validDate(e.day)&&typeof e.title==='string'&&typeof e.note==='string');
   }
   const api={date,method,threshold,weights,labels,names,coherence,rank,choose,scenarios,variation,delta,adjacent,validReport,validIndex,symbol};

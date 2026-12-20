@@ -56,9 +56,16 @@ try{
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='reconnected'}),'nouveau catalogue enregistré après rétablissement du réseau');
  const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
  check(['discovery.js','discovery.css','discovery-view.js','research-performance.js','strategies.js','strategy.css','strategy-view.js','radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ await page.locator('#analysis-return').click();
+ await page.waitForFunction(()=>document.querySelector('#d-body .d-hero,#d-body .d-empty')&&!document.getElementById('d-refresh').disabled);
+ const day=await page.evaluate(async()=>{const cache=await caches.open('mp-public-discovery-v7');return (await (await cache.match(new URL('./data/discovery/index.json',location.href))).json()).latest.day});
+ check(/^\d{4}-\d{2}-\d{2}$/.test(day),'rapport daté conservé avant déconnexion');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
- await page.reload();await page.locator('[data-tab="screener"]').click();
+ await page.reload();
+ await page.locator('#d-status').filter({hasText:'conservée'}).waitFor();
+ check(await page.locator('#d-body .d-hero,#d-body .d-empty').first().isVisible()&&await page.locator('#d-refresh').isEnabled(),'dernière analyse accessible après fermeture du réseau');
+ await page.locator('#discovery [data-go=settings]').click();await page.locator('#d-explorer').click();
  await page.waitForFunction(()=>typeof secData!=='undefined'&&secData?.marker==='reconnected');
  check(await page.evaluate(()=>!!window.MPStrategyUI&&!!window.MPRadarView&&secData.marker==='reconnected'),'Radar hors ligne et dernière version du catalogue retrouvés');
  check(await page.locator('#research-query').isVisible(),'après mise à jour : navigation hors ligne fonctionnelle');
