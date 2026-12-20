@@ -32,10 +32,10 @@ const saved=JSON.stringify({trades:[],assets:{},key:'',fhKey:'TEST_PLACEHOLDER',
 try{
  const context=await browser.newContext({viewport:{width:402,height:874}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(raw=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',raw)},saved);
- await page.goto(origin);await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.goto(origin+'#portefeuille');await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await page.evaluate(async()=>{const cache=await caches.open('portefeuille-v4-valuation');await cache.put('./data/sec/index.json',Response.json({version:2,companies:[],marker:'migration-test'}));await cache.put('./company.js',new Response('throw Error("Obsolete cached company module")',{headers:{'Content-Type':'text/javascript'}}))});
  deployment='fixed';
- await page.goto(origin+'?update=1');
+ await page.goto(origin+'?update=1'+'#portefeuille');
  check(await page.evaluate(()=>!!window.MPCompany),'nouveau HTML avec ancien worker : aucun ancien module mélangé');
  check(errors.length===0,'aucune exception de version pendant la transition');
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
@@ -43,7 +43,7 @@ try{
  await (async()=>{for(let attempt=0;attempt<400;attempt++){if(await page.evaluate(async({cacheName,versionTag})=>{const r=await navigator.serviceWorker.getRegistration();if(r.installing||r.waiting||r.active?.state!=='activated'||(await caches.keys()).includes('portefeuille-v4-valuation'))return false;const c=await caches.open(cacheName),response=await c.match(new URL('./',location.href).href);return !!response&&(await response.text()).includes(versionTag)},{cacheName,versionTag}))return;await page.waitForTimeout(50)}throw Error('Activation du cache incomplète après 20 secondes')})();
  const cachedHTML=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.match(new URL('./',location.href).href)).text()},cacheName);
  check(cachedHTML.includes(versionTag),'le cache installé contient le nouveau document HTML');
- await page.goto(origin);
+ await page.goto(origin+'#portefeuille');
  check((await page.locator('.device-tag').textContent())==='v'+version,'nouvelle version chargée à la même origine et au même chemin : '+await page.locator('.device-tag').textContent());
  check(await page.evaluate(()=>localStorage.getItem('mp-v1'))===saved,'mise à jour : stockage mp-v1 strictement inchangé');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='migration-test'}),'catalogue SEC mis en cache préservé pendant la mise à jour');
@@ -55,7 +55,7 @@ try{
  await page.waitForFunction(()=>secData?.marker==='reconnected');
  check(await page.evaluate(async()=>{const cache=await caches.open('mp-public-sec');return (await (await cache.match(new URL('./data/sec/index.json',location.href))).json()).marker==='reconnected'}),'nouveau catalogue enregistré après rétablissement du réseau');
  const keys=await page.evaluate(async(cacheName)=>{const c=await caches.open(cacheName);return(await c.keys()).map(r=>r.url)},cacheName);
- check(['strategies.js','strategy.css','strategy-view.js','radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
+ check(['discovery.js','discovery.css','discovery-view.js','research-performance.js','strategies.js','strategy.css','strategy-view.js','radar.js','radar.css','radar-view.js','refresh-report.js'].every(asset=>keys.some(k=>k.endsWith('/'+asset+'?v='+version)))&&!keys.some(k=>/apikey=|token=/.test(k)),'fichiers versionnés en cache, aucune URL privée');
  // WebKit's offline navigation emulation bypasses service workers; stop the actual server instead.
  if(engine==='webkit')await new Promise(r=>server.close(r));else await context.setOffline(true);
  await page.reload();await page.locator('[data-tab="screener"]').click();
@@ -66,7 +66,7 @@ try{
  if(engine==='webkit')await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const fresh=await browser.newContext({viewport:{width:402,height:874}}),broken=await fresh.newPage();
  await broken.route('**/company.js?v=*',route=>route.abort());
- await broken.goto('http://127.0.0.1:'+server.address().port+'/mon-portefeuille/');
+ await broken.goto('http://127.0.0.1:'+server.address().port+'/mon-portefeuille/'+'#portefeuille');
  check(await broken.locator('#app-update button').isVisible(),'module indisponible : action de récupération visible');
  await broken.screenshot({path:'test-results/debug-recovery-'+engine+'.png'});
  await fresh.close();console.log(passed+' contrôles de mise à jour réussis.');

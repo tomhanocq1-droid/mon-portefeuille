@@ -20,11 +20,11 @@ try{
  await ctx.route(/^https:\/\//,route=>{providers.push(new URL(route.request().url()).hostname);return route.abort();});
  await page.route('**/data/sec/index.json',r=>r.fulfill({json:{version:3,companies:[row,{...row,symbol:'BBB',name:'Autre société',sector:null,values:[null,null,null,null,null,null]},{symbol:'WAIT',name:'En attente',cik:2}]}}));
  await page.route('**/data/sec/AAA.json',r=>detailOffline?r.abort():r.fulfill({json:{...row,currency:'USD',annual:[{start:'2025-01-01',end:'2025-12-31',revenue:1e6,fcf:100e6,outstanding:10e6},{start:'2024-01-01',end:'2024-12-31',revenue:0.9e6}]}}));
- await page.goto(url);
+ await page.goto(url+'#portefeuille');
  const tab=name=>page.locator('nav [data-tab="'+name+'"]').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));
- check((await page.locator('nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Radar|Convictions|Calendrier','cinq destinations principales');
- check(await page.locator('nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des cinq onglets lisibles');
+ check((await page.locator('#portfolio-nav button').allTextContents()).map(s=>s.trim()).join('|')==='Accueil|Explorer|Radar|Convictions|Calendrier','cinq outils historiques préservés');
+ check(await page.locator('#portfolio-nav button:not(.active) .icon').evaluateAll(nodes=>nodes.every(el=>{const css=getComputedStyle(el);return el.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)>=20;})),'icônes des cinq onglets lisibles');
  check(await page.locator('#value').innerText()==='110,00 €','valeur hors liquidités');
  await page.locator('[data-edit="AAA"]').click();await page.locator('#asset-form [name="price"]').fill('60');await page.locator('#asset-form button').click();
  check((await saved()).assets.AAA.price===60,'cours manuel enregistré');check((await saved()).snapshots.length===1,'saisie manuelle sans instantané inventé');

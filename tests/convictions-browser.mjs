@@ -33,7 +33,7 @@ async function snap(p,name) {await p.screenshot({path:'test-results/v6-'+name+'-
 try {
   await mkdir('test-results',{recursive:true});
   const ctx=await browser.newContext(device),p=await prepare(ctx);
-  await p.goto(origin);
+  await p.goto(origin+'#portefeuille');
   checks(await p.getByRole('navigation').getByRole('button',{name:'Convictions',exact:true}).isVisible(),'Convictions accessible depuis la navigation');
   await company(p);await p.locator('#company-thesis').click();
   await p.locator('[name=summary]').fill('Je veux vérifier la conversion des ventes en trésorerie.');
@@ -111,7 +111,7 @@ try {
   await go(p,'home');await p.locator('[data-tab=settings]').click();
   const downloaded=p.waitForEvent('download');await p.locator('#backup').click();const exported=JSON.parse(await readFile(await (await downloaded).path(),'utf8'));
   checks(exported.convictionBackup.convictions.theses[0].versions.length===3&&!!exported.convictionBackup.analysis?.companies.SYN&&!JSON.stringify(exported).includes('TEST_CALENDAR_PLACEHOLDER'),'export complet des versions et brouillons DCF sans clés API');
-  const ctx2=await browser.newContext(device),q=await prepare(ctx2,-15000);await q.goto(origin);await q.locator('[data-tab=settings]').click();
+  const ctx2=await browser.newContext(device),q=await prepare(ctx2,-15000);await q.goto(origin+'#portefeuille');await q.locator('[data-tab=settings]').click();
   await q.locator('#restore').setInputFiles({name:'demo-v6.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});
   await q.waitForFunction(()=>JSON.parse(localStorage.getItem('mp-convictions-v6')||'null')?.theses.length===1);
   checks(JSON.stringify((await raw(q)).theses[0].versions)===JSON.stringify(exported.convictionBackup.convictions.theses[0].versions),'restauration sur un appareil vierge avec historique identique');

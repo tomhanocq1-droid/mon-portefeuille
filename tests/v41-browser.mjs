@@ -10,7 +10,7 @@ try{
  await page.route('**/data/sec/index.json',route=>route.fulfill({json:{version:3,companies:[row,{...row,symbol:'PART',values:[.15,.12,.2,2,-.01,null]},{symbol:'WAIT',name:'À traiter',cik:2},{symbol:'NONE',name:'Sans CIK',cik:null,attemptedAt:'2026-12-07'}]}}));
  await page.route('**/data/sec/TEST.json',route=>route.fulfill({json:detail}));
  await ctx.route(/^https:\/\//,route=>{const u=new URL(route.request().url());if(u.pathname==='/quote'){quotes++;return route.fulfill({json:{symbol:'TEST',exchange:'NASDAQ',close:'64',timestamp:now/1000,currency:'USD'}})}if(u.pathname==='/time_series'){histories++;return route.fulfill({json:{meta:{symbol:'TEST',currency:'USD',exchange:'NASDAQ'},values:Array.from({length:1500},(_,i)=>({datetime:new Date(now-i*86400000).toISOString().slice(0,10),close:String(60+i/100)}))}})}return route.fulfill({status:503,json:{error:'Source de test indisponible'}})});
- await page.goto(origin);await page.locator('[data-tab="screener"]').click();await page.locator('.stock-card').first().waitFor();
+ await page.goto(origin+'#portefeuille');await page.locator('[data-tab="screener"]').click();await page.locator('.stock-card').first().waitFor();
  check(await page.locator('.valuation-line').first().evaluate(e=>getComputedStyle(e).whiteSpace)==='normal','motif de valorisation lisible sans troncature');
  check((await page.locator('#sec-coverage').textContent()).includes('2 / 4 analysés'),'progression réelle, sans CIK exclus des analyses');
  await page.locator('[data-score="5"]').click();check(await page.locator('.stock-card').count()===1,'5/6 exige six critères évalués');

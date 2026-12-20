@@ -12,7 +12,7 @@ function mergedEvents(scope=calScope) {
   const map = new Map();
   Object.values(calendarCache).sort((a,b) => a.at-b.at).forEach(entry => entry.events.forEach(r => map.set(r.symbol + ':' + r.date, r)));
   for (const r of s.manualEvents) map.set(r.symbol + ':' + r.date, { ...r, status: ['confirmed', 'estimated'].includes(r.status) ? r.status : 'unknown', source: 'Saisie personnelle' });
-  const symbols = scope === 'portfolio' ? new Set(portfolioSymbols()) : scope === 'favorites' ? new Set(s.watch.map(x => x.toUpperCase())) : watchSymbols();
+  const symbols = scope === 'discovery' ? new Set(window.MPDiscoveryUI?.symbols()||[]) : scope === 'portfolio' ? new Set(portfolioSymbols()) : scope === 'favorites' ? new Set(s.watch.map(x => x.toUpperCase())) : watchSymbols();
   return [...map.values()].filter(r => scope === 'all' || symbols.has(r.symbol.toUpperCase())).sort((a,b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol));
 }
 function eventTime(r) { return r.hour === 'bmo' ? 'Avant ouverture · marché US' : r.hour === 'amc' ? 'Après clôture · marché US' : r.hour === 'dmh' ? 'Pendant la séance US' : 'Horaire non communiqué'; }
@@ -103,7 +103,17 @@ $('cal-manual').onclick=e=>{
     try{const next={...s,manualEvents:s.manualEvents.filter(x=>x.id!==del)};save(next);s=next;if(del===editingEvent)resetEvent();drawCalendar();notifyUser('Date supprimée.');}catch(error){notifyUser(safeError(error));}
   }
 };
-document.addEventListener('mp-tab', e => { if (e.detail === 'calendar') { drawCalendar(); refreshCalendar(); } });
+document.addEventListener('mp-tab', e => {
+  if(e.detail!=='agenda'&&e.detail!=='calendar')return;
+  if(e.detail==='agenda'||calScope==='discovery'){
+    calScope=e.detail==='agenda'?'discovery':'watch';
+    for(const b of $('cal-filters').querySelectorAll('[data-scope]')){
+      b.classList.toggle('selected',b.dataset.scope===calScope);
+      b.setAttribute('aria-pressed',String(b.dataset.scope===calScope));
+    }
+  }
+  drawCalendar();refreshCalendar();
+});
 document.addEventListener('mp-keys', () => { calendarCache = {}; calLastAttempt.clear(); try { localStorage.removeItem('mp-calendar-v2'); } catch {} drawCalendar(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCalendar(); });
 setInterval(() => { if (!document.hidden && !$('calendar').classList.contains('hidden')) { drawCalendar(); refreshCalendar(); } }, 60000);

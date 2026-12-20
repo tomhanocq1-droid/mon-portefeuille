@@ -36,6 +36,7 @@ jobs:
           node tests/convictions-browser.mjs
           node tests/radar-browser.mjs
           node tests/strategy-browser.mjs
+          node tests/discovery-browser.mjs
       - name: Parcours mobile WebKit
         if: always()
         env:
@@ -53,6 +54,7 @@ jobs:
           node tests/convictions-browser.mjs
           node tests/radar-browser.mjs
           node tests/strategy-browser.mjs
+          node tests/discovery-browser.mjs
       - name: Captures des écrans avec les données publiques
         if: always()
         run: |

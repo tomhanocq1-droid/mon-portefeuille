@@ -41,7 +41,7 @@ async function open(state,respond,{failWrite=false}={}) {
     calls.push(symbol);
     return respond(route,symbol);
   });
-  await page.goto(url);
+  await page.goto(url+'#portefeuille');
   return {ctx,page,calls};
 }
 const saved=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('mp-v1')));

@@ -25,7 +25,7 @@ try{
  });
  await page.route('**/data/sec/index.json',route=>route.fulfill({json:{version:2,total:4000,processed:4000,generatedAt:new Date(now).toISOString(),companies:[row,{...row,symbol:'BBB'},...Array.from({length:3998},(_,i)=>({...row,symbol:'T'+i}))]}}));
  await page.route(/\/data\/sec\/(AAA|BBB)\.json/,route=>route.fulfill({json:{...row,symbol:route.request().url().includes('BBB')?'BBB':'AAA',currency:'USD',annual:[{end:'2025-12-31',fcf:100,revenue:500,outstanding:10,netDebt:20}]}}));
- await page.goto(origin);await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Réception'));
+ await page.goto(origin+'#portefeuille');await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Réception'));
  check(await page.locator('#refresh').isEnabled(),'actualisation reste actionnable pendant le réseau lent');
  check((await page.locator('#status').textContent()).includes('1/2'),'progression visible dès le premier titre');
  await page.screenshot({path:'test-results/debug-refresh-'+engine+'.png'});
@@ -67,7 +67,7 @@ try{
  const many={...state,trades:Array.from({length:9},(_,i)=>({...state.trades[1],id:'P'+i,uid:'p'+i,qty:1})),assets:Object.fromEntries(Array.from({length:9},(_,i)=>['P'+i,{symbol:'P'+i,currency:'EUR',price:10}]))};
  await rp.addInitScript(s=>localStorage.setItem('mp-v1',JSON.stringify(s)),many);
  await rotation.route(/^https:\/\//,route=>{requested.push(new URL(route.request().url()).searchParams.get('symbol'));return route.fulfill({json:{price:'80'}})});
- await rp.goto(origin);
+ await rp.goto(origin+'#portefeuille');
  for(let i=0;i<10;i++){await rp.clock.fastForward(10000);await rp.waitForTimeout(100)}
  await rp.waitForFunction(()=>!document.getElementById('refresh').hasAttribute('aria-busy'));
  check(requested.length===8,'grand portefeuille : au maximum huit crédits par cycle');

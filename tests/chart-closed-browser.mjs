@@ -43,7 +43,7 @@ async function open(state, { fullStorage = false } = {}) {
       };
     }
   }, { state, fullStorage });
-  await page.goto(origin);
+  await page.goto(origin+'#portefeuille');
   return { page, context };
 }
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('mp-v1')));

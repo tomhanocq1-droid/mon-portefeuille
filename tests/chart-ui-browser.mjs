@@ -19,7 +19,7 @@ async function chartPage(snapshots) {
   await page.addInitScript(rows => {
     localStorage.setItem('mp-v1', JSON.stringify({trades:[],assets:{},key:'',snapshots:rows}));
   }, snapshots);
-  await page.goto(url);
+  await page.goto(url+'#portefeuille');
   return page;
 }
 
