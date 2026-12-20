@@ -228,6 +228,44 @@
   async function keep(file,data){
     try{const c=await caches.open(CACHE);await c.put(new URL(base+file,location.href),Response.json(data));}catch{/* Full or disabled cache. */}
   }
+  // A mobile browser can reopen an empty CacheStorage after a reload. Only the
+  // public index has this independent backup. Never consume the portfolio's localStorage.
+  function checkpoint(next){
+    return new Promise(resolve=>{
+      let db,done=false,value=null;
+      function finish(result=null){
+        if(done)return;
+        done=true;clearTimeout(timer);db?.close();resolve(result);
+      }
+      const timer=setTimeout(()=>finish(),1500);
+      try{
+        const open=indexedDB.open('mp-research-public-v7',1);
+        open.onupgradeneeded=()=>open.result.createObjectStore('reports');
+        open.onerror=open.onblocked=()=>finish();
+        open.onsuccess=()=>{
+          db=open.result;
+          if(done){db.close();return;}
+          try{
+            const tx=db.transaction('reports',next?'readwrite':'readonly');
+            tx.onabort=tx.onerror=()=>finish();
+            tx.oncomplete=()=>finish(value);
+            const store=tx.objectStore('reports'),read=store.get('latest');
+            read.onsuccess=()=>{
+              try{
+                if(D.validIndex(read.result))value=read.result;
+                if(next&&!done&&(!value||value.latest.day<next.latest.day))store.put(next,'latest');
+              }catch{finish();}
+            };
+          }catch{finish();}
+        };
+      }catch{finish();}
+    });
+  }
+  async function restore(){
+    const candidates=await Promise.all([cached('index.json',D.validIndex),checkpoint()]);
+    return candidates.filter(x=>x&&Date.parse(x.latest.createdAt)<=Date.now()+300000)
+      .sort((a,b)=>b.latest.day.localeCompare(a.latest.day))[0]||null;
+  }
   async function report(day){
     if(!index||!MP.validDate(day)||!index.days.some(e=>e.day===day))return;
     const serial=++reportToken,el=$('d-report-content');
@@ -294,7 +332,7 @@
     busy=true;lastAttempt=Date.now();status();
     try{
       if(!index){
-        index=await cached('index.json',D.validIndex);
+        index=await restore();
         if(index)draw();
       }
       const candidate=await getJSON(base+'index.json');
@@ -305,7 +343,7 @@
       const different=index?.latest.day!==candidate.latest.day;
       if(different){cancelPrice();quoteMessage='';}
       index=candidate;failed=false;
-      await Promise.all([keep('index.json',index),keep(index.latest.day+'.json',index.latest)]);
+      await Promise.all([keep('index.json',index),keep(index.latest.day+'.json',index.latest),checkpoint(index)]);
     }catch{failed=true;}
     finally{
       busy=false;status();draw();

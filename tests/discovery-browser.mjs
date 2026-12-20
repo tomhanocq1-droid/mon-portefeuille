@@ -85,7 +85,15 @@ try{
     const res=await store.match(new URL('./data/discovery/index.json',location.href));
     return !!res&&MPDiscovery.validIndex(await res.json());
   }),'dernier rapport en cache validé avant les essais de panne');
+  check(await p.evaluate(async()=>{
+    const db=await new Promise((ok,no)=>{const r=indexedDB.open('mp-research-public-v7');r.onsuccess=()=>ok(r.result);r.onerror=no;});
+    try{
+      const data=await new Promise((ok,no)=>{const r=db.transaction('reports').objectStore('reports').get('latest');r.onsuccess=()=>ok(r.result);r.onerror=no;});
+      return MPDiscovery.validIndex(data)&&!JSON.stringify(data).includes('TEST_PLACEHOLDER');
+    }finally{db.close();}
+  }),'copie indépendante et valide du rapport public');
   for(const problem of ['network','corrupt','quota']){
+    if(problem==='corrupt')await p.evaluate(()=>caches.delete('mp-public-discovery-v7'));
     mode=problem;
     const requested=p.waitForResponse(r=>r.url().endsWith('/data/discovery/index.json'));
     await p.reload();
@@ -93,7 +101,7 @@ try{
     assert.equal(res.status(),{network:503,corrupt:200,quota:429}[mode]);
     await p.waitForFunction(()=>!document.getElementById('d-refresh').disabled);
     const info=await p.evaluate(async()=>({status:document.getElementById('d-status').textContent,
-      active:history.state?.mpPage,cached:await caches.has('mp-public-discovery-v7'),
+      active:history.state?.mpPage,cached:await caches.has('mp-public-discovery-v7'),time:Date.now(),
       retry:!!document.querySelector('[data-retry]'),visible:document.visibilityState}));
     assert.match(info.status,/conservée/,JSON.stringify(info));
     assert.ok(await el('#d-status').isVisible());
