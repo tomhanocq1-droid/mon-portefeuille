@@ -123,3 +123,22 @@ test('V7 · double lancement, panne, catalogue ancien, archive endommagée, aucu
     assert.equal(await readFile(file,'utf8'),'{}');
   }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('V7 · archives réelles successives, notes de périmètre et absence de dette exploitable',async()=>{
+  const read=async file=>JSON.parse(await readFile(new URL('../data/discovery/'+file+'.json',import.meta.url),'utf8'));
+  const [a,b,index]=await Promise.all(['2026-12-20','2026-12-21','index'].map(read));
+  for(const entry of [a,b]){
+    assert.ok(D.validReport(entry));
+    const day=index.days.find(e=>e.day===entry.day);
+    assert.equal(day.selection.cik,entry.selection.cik);
+    assert.equal(day.selection.score,entry.selection.score);
+    assert.equal(entry.selection.checks[6],null);
+    assert.equal(entry.selection.reference,null);
+  }
+  assert.notEqual(a.selection.cik,b.selection.cik);
+  assert.equal(a.selection.score,81.3);assert.equal(b.selection.score,80.6);
+  assert.deepEqual(b.selection.checks,[true,true,true,null,true,true,null]);
+  assert.equal(b.selection.annual[0].fcf,533252000-36152000);
+  assert.equal(b.selection.annual[0].revenue,1771326000-119964000);
+  assert.match(b.selection.scope,/logiciels internes/);
+});

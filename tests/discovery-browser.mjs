@@ -11,6 +11,9 @@ const initial=JSON.parse(await readFile(resolve(root,'data/discovery/2026-12-20.
 const pick=initial.selection,stamp=Date.parse(initial.createdAt);
 const index={schema:1,latest:initial,days:[{day:initial.day,selection:pick,method:initial.method}],
   watch:[{...pick,first:initial.day,checked:initial.day,central:pick.scenarios[1].perShare}],events:[]};
+const second=JSON.parse(await readFile(resolve(root,'data/discovery/2026-12-21.json'),'utf8'));
+const twoDays={...index,latest:second,days:[...index.days,{day:second.day,method:second.method,selection:second.selection}],
+  watch:[{...index.watch[0],checked:second.day},{...second.selection,first:second.day,checked:second.day,central:second.selection.scenarios[1].perShare}]};
 const device={viewport:{width:402,height:874},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'fr-FR',timezoneId:'Europe/Paris',reducedMotion:'reduce'};
 const seed={trades:[{id:'SYN',uid:'demo',type:'buy',qty:1,name:'Position fictive',amount:20,date:'2026-02-01',fee:0}],
   assets:{SYN:{symbol:'SYN',price:21,currency:'EUR'}},watch:['LAB'],key:'',fhKey:'',snapshots:[{t:stamp-200,value:21,gain:1}]};
@@ -19,13 +22,14 @@ let count=0,mode='ok';
 function check(ok,label){assert.ok(ok,label);count++;console.log('PASS V7 '+label);}
 async function setup(ctx,state=seed){
   const p=await ctx.newPage();p.setDefaultTimeout(7500);
-  await p.clock.install({time:new Date(stamp+1000)});
+  await p.clock.install({time:new Date((mode==='second'?Date.parse(second.createdAt):stamp)+1000)});
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   await p.addInitScript(s=>{if(!localStorage.getItem('mp-v1'))localStorage.setItem('mp-v1',JSON.stringify(s));},state);
   await p.route(/^https:\/\//,r=>{const host=new URL(r.request().url()).hostname;providers.push(host);
     if(host==='api.twelvedata.com'&&state.key==='TEST_PLACEHOLDER')return r.fulfill({status:429,headers:{'Access-Control-Allow-Origin':'*'},json:{status:'error',code:429}});
     return r.abort();});
   await ctx.route('**/data/discovery/index.json',r=>{
+    if(mode==='second')return r.fulfill({json:twoDays});
     if(mode==='network')return r.fulfill({status:503,json:{error:'unavailable'}});
     if(mode==='quota')return r.fulfill({status:429,json:{error:'quota'}});
     if(mode==='corrupt')return r.fulfill({json:{schema:1,latest:{}}});
@@ -122,6 +126,27 @@ try{
   check(providers.length===1&&providers[0]==='api.twelvedata.com','une seule demande de cotation interceptée');
   check(!(await l.locator('body').innerText()).includes('TEST_PLACEHOLDER'),'clé absente des messages');
   await limited.close();
+  mode='second';
+  const extra=await browser.newContext(device),d=await setup(extra);
+  const capture=async name=>{await d.evaluate(()=>scrollTo(0,0));await d.screenshot({path:'test-results/v7-'+name+'-'+engine+'.png',animations:'disabled'});};
+  await d.locator('.d-hero').waitFor();
+  check((await d.locator('.d-identity').innerText()).includes('PCTY')&&(await d.locator('.d-identity').innerText()).includes('80,6'),'second choix sur les comptes réels du 21 décembre');
+  check(await d.locator('#d-body').getByText(/Les ventes excluent/).isVisible(),'périmètre du chiffre d’affaires et du FCF documenté');
+  await capture('paylocity');
+  await d.locator('.d-hero [data-report]').tap();
+  await d.locator('#report-dialog[open] .d-criterion').first().waitFor();
+  check(await d.locator('#report-dialog .d-criterion[data-pass=null]').count()===2,'dette non renseignée et valorisation non confirmée restent distinctes des échecs');
+  await capture('analyse2');
+  await d.locator('#report-dialog [data-dismiss]').tap();await d.waitForFunction(()=>!history.state?.mpDialog);
+  await d.locator('#analysis-nav [data-tab=monitor]').tap();
+  check(await d.locator('.d-watched').count()===2,'deux sociétés surveillées après deux sélections');
+  await capture('suivi2');
+  await d.locator('#analysis-nav [data-tab=archive]').tap();
+  check(await d.locator('.d-archive').count()===2,'les deux rapports restent accessibles');
+  await d.locator('.d-archive').last().tap();
+  await d.locator('#report-dialog .d-report-name').filter({hasText:'Adobe'}).waitFor();
+  check((await d.locator('#d-report-content').innerText()).includes('81,3'),'score et rapport originaux d’Adobe retrouvés après la deuxième analyse');
+  await extra.close();
   check(errors.length===0,'aucune exception JavaScript '+errors.join(', '));
   console.log(count+' contrôles Découverte réussis sur '+engine+'.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

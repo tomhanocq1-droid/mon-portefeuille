@@ -77,7 +77,8 @@
       '<div class="d-identity"><div><h2>'+esc(x.name)+'</h2><p>'+esc(x.symbol)+' · Nasdaq</p></div>'+ring(x)+'</div>'+
       '<div class="d-hero-stats">'+item('CA · 5 ans',pct(x.numbers[0]))+item('FCF · 5 ans',pct(x.numbers[1]))+item('ROCE moyen',pct(x.numbers[2]))+'</div>'+
       '<small>Croissances annualisées · clôture du '+date(x.periodEnd)+'</small>'+button(r.day)+'</section>'+compactCounts(r)+
-      '<section class="d-reasons">'+title('Pourquoi ce choix',main.filter(Boolean).length+' sur 6'+(count<6?' · partiel':''))+'<p>'+esc(x.reason)+'</p>'+
+      '<section class="d-reasons">'+title('Pourquoi ce choix',main.filter(Boolean).length+' sur 6'+(count<6?' · '+(6-count)+' N/D':''))+'<p>'+esc(x.reason)+'</p>'+
+      (x.scope?'<small>'+esc(x.scope)+'</small>':'')+
       '<div class="d-point d-up"><h3>Points forts</h3>'+list(x.strengths)+'</div><div class="d-point d-down"><h3>Points de vigilance</h3>'+list(x.risks)+'</div></section>'+
       '<section>'+title('Valorisation','Indicative')+'<div id="d-market">'+marketBlock(x)+'</div>'+
       '<p>La note mesure l’intérêt du dossier. Elle ne prédit ni le cours ni le rendement.</p>'+button(r.day,'Détail et scénarios DCF')+'</section>'+
@@ -202,7 +203,7 @@
       '<section>'+title(x.category,fmt(x.score)+'/100')+'<p>'+esc(x.reason)+'</p><div class="d-point d-up"><h3>Points forts</h3>'+list(x.strengths)+'</div><div class="d-point d-down"><h3>Risques et limites</h3>'+list(x.risks)+'</div>'+
       '<details><summary>Détail de la note</summary>'+bars+'<small>Les éléments non mesurés ne rapportent aucun point. Méthode '+esc(r.method)+'. Seuil de recherche de 65/100.</small></details></section>'+
       '<section>'+title('Sept critères',checked+'/7 évaluables')+selected+'<small>État à la publication. La valorisation personnelle ne modifie jamais la note publique.</small></section>'+
-      '<section>'+title('Comptes annuels','USD')+'<table><thead><tr><th>Exercice</th>'+years+'</tr></thead><tbody>'+
+      '<section>'+title('Comptes annuels','USD')+(x.scope?'<p>'+esc(x.scope)+'</p>':'')+'<table><thead><tr><th>Exercice</th>'+years+'</tr></thead><tbody>'+
       yr('Ventes','revenue',money)+yr('Résultat net','netIncome',money)+yr('FCF','fcf',money)+yr('Marge op.','operatingMargin',pct)+yr('Marge FCF','margin',pct)+yr('ROCE','roce',pct)+yr('Dette nette','netDebt',money)+'</tbody></table>'+
       '<small>Clôture du '+date(x.periodEnd)+' · SEC EDGAR · M = millions, Md = milliards.</small></section>'+
       '<section>'+title('Valorisation','Simulation')+

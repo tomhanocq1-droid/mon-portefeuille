@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {run,collect,generate} from './discovery-ledger.mjs';
 import D from '../discovery.js';
+import {buildReport} from './discovery-report.mjs';
 function sameReport(expected,actual,path='rapport'){
   if(expected===actual)return;
   // Floating-point exponentiation can differ by a few ULPs between JS runtimes.
@@ -34,8 +35,14 @@ if(verify){
     const {day,counts,selection}=first.index.latest;
     console.log('Essai indépendant',day,counts,selection?.symbol||'aucune sélection',selection?.score??'');
     if(saved.latest.day===day&&saved.latest.catalogAt===first.index.latest.catalogAt){
-      const reproduced=generate(await collect('data/sec',Date.parse(saved.latest.createdAt)),null,Date.parse(saved.latest.createdAt));
-      if(saved.days.length===1)sameReport(saved.latest,reproduced.latest);
+      const at=Date.parse(saved.latest.createdAt),current=await collect('data/sec',at);
+      if(saved.days.length===1)sameReport(saved.latest,generate(current,null,at).latest);
+      else{
+        const candidate=D.choose(current.rows,saved.days.slice(0,-1),day);
+        sameReport(saved.latest.counts,current.counts);
+        sameReport(saved.latest.selection,candidate?buildReport(candidate,at):null,'rapport.selection');
+        console.log('Choix reproduit avec historique',day,candidate?.row.symbol||'aucune sélection');
+      }
     }else if(saved.latest.day<day){
       generate(await collect('data/sec',now),saved,now);
     }

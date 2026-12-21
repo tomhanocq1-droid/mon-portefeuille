@@ -38,13 +38,17 @@ export function buildReport({row,detail:d,rank},at){
   if(category==='Quality')review.push('Vérifier si le ROCE moyen tombe à 15 % ou moins.');
   review.push('Revoir la capacité de financement si le FCF devient négatif ou nul ou si la dette nette atteint trois années de FCF.');
   const adobe=row.cik===796343&&a.end==='2025-11-28'&&a.inputs?.revenue?.accession==='0000796343-26-000003';
-  const business=adobe?'Adobe développe des logiciels de création, de gestion de documents et de personnalisation des expériences numériques.':null;
+  // Filing-specific editorial notes. Never apply a note to another issuer, statement or concept.
+  const pcty=row.cik===1591698&&a.end==='2026-06-30'&&a.inputs?.revenue?.accession==='0001591698-26-000069'&&
+    a.inputs.revenue.tag==='RevenueFromContractWithCustomerExcludingAssessedTax'&&a.revenue===1651362000&&a.fcf===497100000;
+  const notes=pcty?{scope:'Les ventes excluent les intérêts sur les fonds des clients. Le FCF déduit les investissements corporels. Les 69,3 M$ de dépenses de logiciels internes immobilisées restent à déduire pour une analyse élargie.'}:{};
+  const business=adobe?'Adobe développe des logiciels de création, de gestion de documents et de personnalisation des expériences numériques.':pcty?'Paylocity propose aux entreprises des logiciels en ligne de paie, de ressources humaines, de finance et de gestion informatique.':null;
   const sources=new Map();
   for(const period of d.annual.slice(0,6))for(const item of Object.values(period?.inputs||{})){
     if(/^\d{10}-\d{2}-\d{6}$/.test(item?.accession)&&M.validDate(item.filed)&&['10-K','10-K/A','20-F','20-F/A','40-F','40-F/A'].includes(item.form))sources.set(item.accession,{accession:item.accession,filed:item.filed,form:item.form});
   }
   return {symbol:row.symbol,name:(d.issuerName||row.name.split(' - ')[0]).slice(0,120),cik:row.cik,exchange:'XNAS',
-    business,industry:d.profile?.industry||null,sector:d.profile?.sector||null,currency:'USD',periodEnd:a.end,collectedAt:d.updatedAt,method:D.method,
+    business,...notes,industry:d.profile?.industry||null,sector:d.profile?.sector||null,currency:'USD',periodEnd:a.end,collectedAt:d.updatedAt,method:D.method,
     category,score,reason:descriptions[category],families:rank.families.map(x=>x.category),factors:rank.factors,breakdown,weights:D.weights[category],
     checks:rank.checks,numbers:row.values,reference:null,annual:d.annual.slice(0,3).map(compact),scenarios:D.scenarios(d,at),
     strengths:strengths.slice(0,3),risks:risks.slice(0,3),review,sources:[...sources.values()].sort((x,y)=>y.filed.localeCompare(x.filed))};
