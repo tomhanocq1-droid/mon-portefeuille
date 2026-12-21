@@ -29,7 +29,7 @@ async function setup(ctx){
   await p.route(/^https:\/\//,r=>{providers.push(new URL(r.request().url()).hostname);return r.abort();});
   await p.route('**/data/sec/index.json',r=>r.fulfill({json:{version:2,companies:['SYN','LAB','NEW'].map(row),generatedAt:'2026-12-16'}}));
   await p.route('**/data/sec/SYN.json',r=>r.fulfill({json:{...row('SYN'),annual:[{end:row('SYN').periodEnd,start:'2024-10-01',fcf:60e6,shares:10e6,outstanding:10e6,netDebt:30e6,margin:.2}]}}));
-  await p.goto(url);return p;
+  await p.goto(url+'#portefeuille');return p;
 }
 try{
   await mkdir('test-results',{recursive:true});

@@ -39,7 +39,7 @@ async function setup(ctx,seed){
   await p.route(/^https:\/\//,r=>{providers.push(new URL(r.request().url()).hostname);return r.abort();});
   await p.route('**/data/sec/index.json',r=>offline?r.abort():r.fulfill({json:{version:2,companies:[row('SYN',updated),row('LAB',false)],generatedAt:'2026-12-16'}}));
   await p.route('**/data/sec/LAB.json',r=>r.fulfill({json:{...row('LAB',false),annual:[]}}));
-  await p.goto(url);return p;
+  await p.goto(url+'#portefeuille');return p;
 }
 try{
   await mkdir('test-results',{recursive:true});
@@ -91,7 +91,7 @@ try{
   await p.locator('[data-radar-filter=recent]').click();
   for(const width of [320,402]){
     await p.setViewportSize({width,height:874});
-    check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('nav button')].every(b=>b.getBoundingClientRect().width>=44&&b.scrollWidth<=b.clientWidth+1)),'aucun débordement à '+width+' points');
+    check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#portfolio-nav button')].every(b=>b.getBoundingClientRect().width>=44&&b.scrollWidth<=b.clientWidth+1)),'aucun débordement à '+width+' points');
   }
   await tab(p,'home');await p.locator('[data-tab=settings]').click();await p.locator('#theme-choice').selectOption('dark');
   const downloaded=p.waitForEvent('download');await p.locator('#backup').click();

@@ -9,13 +9,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Mon Portefeuille</title>
-<link rel="stylesheet" href="app.css?v=6.2.0">
-<link rel="stylesheet" href="analysis.css?v=6.2.0">
-<link rel="stylesheet" href="radar.css?v=6.2.0">
-<link rel="stylesheet" href="strategy.css?v=6.2.0">
-<script src="appearance.js?v=6.2.0">
+<link rel="stylesheet" href="app.css?v=7.0.0">
+<link rel="stylesheet" href="analysis.css?v=7.0.0">
+<link rel="stylesheet" href="radar.css?v=7.0.0">
+<link rel="stylesheet" href="strategy.css?v=7.0.0">
+<link rel="stylesheet" href="discovery.css?v=7.0.0">
+<script src="appearance.js?v=7.0.0">
 </script>
-<script src="boot.js?v=6.2.0">
+<script src="boot.js?v=7.0.0">
 </script>
 <body>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -82,7 +83,21 @@
 <main>
 <div id="storage-alert" class="notice hidden" role="alert">
 </div>
-<div id="home">
+<button id="analysis-return" data-go="discovery" class="back-link hidden"><svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>Découverte</button>
+<div id="discovery" class="v7">
+<header class="d-head"><div><small id="d-date">Recherche quotidienne</small><h1>Découverte</h1></div>
+<div><button class="icon-button" id="d-refresh" aria-label="Actualiser le rapport"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
+<button class="icon-button" data-go="settings" aria-label="Réglages et portefeuille"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg></button></div></header>
+<p id="d-status" role="status" hidden></p>
+<div id="d-body" aria-live="polite"><div class="d-loading" role="status">Ouverture de la dernière analyse…</div></div>
+</div>
+<div id="monitor" class="hidden v7">
+<header class="d-head"><div><small>Mes dossiers de recherche</small><h1>Surveillance</h1></div><button data-go="radar" class="icon-button" aria-label="Radar personnel"><svg class="icon" aria-hidden="true"><use href="#i-radar"></use></svg></button></header>
+<div id="d-watch"></div></div>
+<div id="archive" class="hidden v7">
+<header class="d-head"><div><small>Analyses conservées</small><h1>Historique</h1></div></header>
+<div id="d-history"></div></div>
+<div id="home" class="hidden">
 <header class="home-heading">
 <div class="wordmark">
 <span class="brand-icon">
@@ -275,6 +290,11 @@
 <h1>Réglages</h1>
 </div>
 <section>
+<h2>Espace personnel</h2>
+<div class="research-links"><button class="secondary" id="d-portfolio" data-go="home">Mon portefeuille</button><button class="secondary" data-go="transactions">Opérations et CSV</button>
+<button class="secondary" id="d-explorer" data-go="screener">Explorer le Nasdaq</button><button class="secondary" data-go="favorites">Convictions et favoris</button></div>
+</section>
+<section>
 <h2>Apparence</h2>
 <label>Thème<select id="theme-choice">
 <option value="light">Clair</option>
@@ -347,7 +367,7 @@
 <h2>À propos</h2>
 <div class="line">
 <strong>Mon Portefeuille</strong>
-<span class="device-tag">v6.2.0</span>
+<span class="device-tag">v7.0.0</span>
 </div>
 <p>Données annuelles SEC EDGAR, cours Twelve Data et calendrier Finnhub. Les cotations peuvent être différées.</p>
 <a href="docs/CALCULS.md" target="_blank" rel="noopener">Conventions de calcul et sources</a>
@@ -483,11 +503,13 @@
 </button>
 </div>
   <div class="chip-row" id="cal-filters">
+<button data-scope="discovery" aria-pressed="false">Sélections</button>
 <button data-scope="watch" class="selected" aria-pressed="true">Portefeuille et favoris</button>
 <button data-scope="portfolio" aria-pressed="false">Portefeuille</button>
 <button data-scope="favorites" aria-pressed="false">Favoris</button>
 <button data-scope="all" aria-pressed="false">Marché</button>
 </div>
+  <div class="v7" id="d-calendar"></div>
   <section id="next-event" class="next-event">
 </section>
   <section class="calendar-card">
@@ -568,7 +590,16 @@
   <small class="footnote">Source Finnhub. Les dates peuvent changer. Le statut « confirmé » n’est affiché que pour une date que vous avez confirmée auprès de votre source.</small>
 </div>
 </main>
-<nav aria-label="Navigation principale">
+<nav id="analysis-nav" aria-label="Navigation principale">
+<button data-tab="discovery" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-explore"></use></svg><span>Découverte</span></button>
+<button data-tab="monitor"><svg class="icon" aria-hidden="true"><use href="#i-radar"></use></svg><span>Surveillance</span></button>
+<button data-tab="archive"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.8 7M3 5v6h6M12 7v5l3 2"/></svg><span>Historique</span></button>
+<button data-tab="agenda"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg><span>Calendrier</span></button>
+</nav>
+<dialog id="report-dialog" class="sheet v7" aria-labelledby="d-report-title">
+<div class="d-head"><h2 id="d-report-title">Analyse</h2><button class="text-button" data-dismiss>Fermer</button></div>
+<div id="d-report-content"></div></dialog>
+<nav id="portfolio-nav" class="hidden" aria-label="Outils personnels">
 <button data-tab="home" class="active" aria-current="page">
 <svg class="icon" aria-hidden="true">
 <use href="#i-home">
@@ -697,32 +728,35 @@
 </dialog>
 <div class="toast" id="notification" role="status" hidden>
 </div>
-<script src="core.js?v=6.2.0">
+<script src="core.js?v=7.0.0">
 </script>
-<script src="valuation.js?v=6.2.0">
+<script src="valuation.js?v=7.0.0">
 </script>
-<script src="strategies.js?v=6.2.0"></script>
-<script src="convictions.js?v=6.2.0"></script>
-<script src="radar.js?v=6.2.0"></script>
-<script src="conviction-store.js?v=6.2.0"></script>
-<script src="market.js?v=6.2.0">
+<script src="discovery.js?v=7.0.0"></script>
+<script src="research-performance.js?v=7.0.0"></script>
+<script src="strategies.js?v=7.0.0"></script>
+<script src="convictions.js?v=7.0.0"></script>
+<script src="radar.js?v=7.0.0"></script>
+<script src="conviction-store.js?v=7.0.0"></script>
+<script src="market.js?v=7.0.0">
 </script>
-<script src="network.js?v=6.2.0">
+<script src="network.js?v=7.0.0">
 </script>
-<script src="portfolio.js?v=6.2.0">
+<script src="portfolio.js?v=7.0.0">
 </script>
-<script src="research.js?v=6.2.0">
+<script src="research.js?v=7.0.0">
 </script>
-<script src="calendar.js?v=6.2.0">
+<script src="calendar.js?v=7.0.0">
 </script>
-<script src="reverse-view.js?v=6.2.0"></script>
-<script src="company.js?v=6.2.0">
+<script src="reverse-view.js?v=7.0.0"></script>
+<script src="company.js?v=7.0.0">
 </script>
-<script src="interface.js?v=6.2.0">
+<script src="interface.js?v=7.0.0">
 </script>
-<script src="refresh-report.js?v=6.2.0"></script>
-<script src="conviction-view.js?v=6.2.0"></script>
-<script src="strategy-view.js?v=6.2.0"></script>
-<script src="radar-view.js?v=6.2.0"></script>
+<script src="refresh-report.js?v=7.0.0"></script>
+<script src="conviction-view.js?v=7.0.0"></script>
+<script src="strategy-view.js?v=7.0.0"></script>
+<script src="radar-view.js?v=7.0.0"></script>
+<script src="discovery-view.js?v=7.0.0"></script>
 </body>
 </html>

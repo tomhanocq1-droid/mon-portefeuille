@@ -1,5 +1,5 @@
-const CACHE = 'portefeuille-v6-2-0';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js','./convictions.js','./conviction-store.js','./reverse-view.js','./conviction-view.js','./radar.js','./radar-view.js','./radar.css','./strategies.js','./strategy-view.js','./strategy.css'].map(path => /\.(js|css)$/.test(path) ? path+'?v=6.2.0' : path);
+const CACHE = 'portefeuille-v7-0-0';
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './app.css', './core.js', './network.js', './portfolio.js', './research.js', './calendar.js', './valuation.js', './market.js', './company.js', './analysis.css', './boot.js','./appearance.js','./interface.js','./refresh-report.js','./convictions.js','./conviction-store.js','./reverse-view.js','./conviction-view.js','./radar.js','./radar-view.js','./radar.css','./strategies.js','./strategy-view.js','./strategy.css','./discovery.js','./research-performance.js','./discovery-view.js','./discovery.css'].map(path => /\.(js|css)$/.test(path) ? path+'?v=7.0.0' : path);
 const SEC_CACHE = 'mp-public-sec';
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {cache: 'reload'})))).then(() => self.skipWaiting())));
 function isPublicSec(url, base) {
@@ -28,6 +28,8 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 })()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url), base = new URL('./', self.location.href);
+  // A local view fragment is not part of the asset identity. Keep every query parameter.
+  url.hash='';
   const rawSEC = url.origin === 'https://raw.githubusercontent.com' && /^\/tomhanocq1-droid\/mon-portefeuille\/main\/data\/sec\/(index|[A-Z0-9.-]+)\.json$/.test(url.pathname);
   if (event.request.method !== 'GET' || (url.origin !== base.origin && !rawSEC)) return;
   if(url.origin===base.origin&&!url.pathname.startsWith(base.pathname))return;
@@ -38,7 +40,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(sec ? SEC_CACHE : CACHE);
     // Serve one coherent shell version; activation replaces the full shell atomically.
-    if (shell) return (await cache.match(event.request)) || fetch(event.request);
+    if (shell) return (await cache.match(url.href)) || fetch(event.request);
     try {
       const response = await fetch(event.request, { cache: 'no-cache' });
       if (response.ok) try { await cache.put(event.request, response.clone()); } catch { /* A full disposable cache must not discard a valid network response. */ }

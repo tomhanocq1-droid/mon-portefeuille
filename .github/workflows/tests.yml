@@ -2,10 +2,10 @@ name: Vérifications de l’application
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/analyste-v7]
     paths-ignore: ['data/**', 'docs/**', '*.md']
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -22,7 +22,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: node --test tests/*.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Découverte sur Chromium
+        run: node tests/discovery-browser.mjs
+      - name: Découverte sur WebKit
+        if: always()
+        run: BROWSER_ENGINE=webkit node tests/discovery-browser.mjs
       - name: Parcours mobile Chromium
+        if: always()
         run: |
           node tests/browser.mjs
           node tests/v4-browser.mjs

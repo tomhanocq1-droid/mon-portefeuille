@@ -1,4 +1,14 @@
-# Mon Portefeuille · V6.2
+# Mon Portefeuille · V7.0
+
+**Découverte** présente le dernier rapport de recherche, sa date, la couverture du catalogue et les risques. Il peut aussi expliquer pourquoi aucun dossier n’a été retenu. **Surveillance** regroupe les sociétés déjà sélectionnées. **Historique** conserve les rapports par date et **Calendrier** présente les événements connus.
+
+Pour revoir ton portefeuille, touche la roue dentée puis **Mon portefeuille**. Les opérations, les imports DEGIRO et les outils d’analyse restent accessibles. Les données privées restent sur ton appareil. Aucun achat ni ordre automatique.
+
+[Comprendre la recherche, la notation et les limites](docs/RECHERCHE-V7.md) · [Audit initial et conditions des sources](docs/AUDIT-V7.md)
+
+Pour vérifier la génération sans modifier les archives, exécuter `node scripts/discover.mjs --verify` avec un catalogue SEC à jour. Pour vérifier le parcours mobile avec Playwright installé, utiliser `node tests/discovery-browser.mjs` puis `BROWSER_ENGINE=webkit node tests/discovery-browser.mjs`.
+
+## Espace personnel
 
 Dans **Explorer**, touche **Stratégie active** pour choisir Quality Growth, Value ou Dividendes, adapter un modèle ou créer tes propres critères. La fiche de chaque société détaille la note. Les nouvelles thèses conservent les règles qui ont guidé ton analyse. [Utiliser les stratégies](docs/STRATEGIES-V6.2.md)
 

@@ -27,7 +27,7 @@ try{
    await ctx.route(/^https:\/\//,r=>r.abort());
    await ctx.route('**/data/sec/index.json',r=>r.fulfill({json:index}));
    await ctx.route('**/data/sec/MSFT.json',async r=>r.fulfill({contentType:'application/json',body:await readFile(resolve(root,'data/sec/MSFT.json'),'utf8')}));
-   await page.goto('http://127.0.0.1:'+server.address().port);
+   await page.goto('http://127.0.0.1:'+server.address().port+'#portefeuille');
    await page.addStyleTag({content:'body::after,dialog[open]::after{content:"DÉMONSTRATION";position:fixed;right:9px;bottom:72px;z-index:2000;padding:3px 6px;border-radius:4px;background:#1a293e;color:white;font:600 9px system-ui;letter-spacing:.07em;pointer-events:none}'});
    const shots=[];
    const shot=async label=>{const file=phase+'-'+label+'-'+engine+'.png';await page.screenshot({path:resolve(out,file),animations:'disabled'});shots.push(file);};

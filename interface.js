@@ -1,15 +1,20 @@
 /* Navigation and local display preferences. History stores view and selection identifiers on this device. */
-const pages = ['home', 'screener', 'radar', 'favorites', 'calendar', 'transactions', 'settings'];
+const researchPages=['discovery','monitor','archive','agenda'];
+const pages = [...researchPages,'home', 'screener', 'radar', 'favorites', 'calendar', 'transactions', 'settings'];
 const scrollPositions = new Map();
-let activePage = 'home', positionId = null, viewRevision = 0;
+let activePage = 'discovery', positionId = null, viewRevision = 0;
 const pageControl = name => document.querySelector('nav [data-tab="'+name+'"]');
 const seenDate = raw => raw ? new Date(raw).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'Date inconnue';
 function displayPage(name, reset=false) {
-  if (!pages.includes(name)) name='home';
+  if (!pages.includes(name)) name='discovery';
   if(name!==activePage) scrollPositions.set(activePage,window.scrollY);
   viewRevision++;
   activePage=name;
-  for(const key of pages) $(key).classList.toggle('hidden',key!==name);
+  const secondary=!researchPages.includes(name);
+  $('analysis-nav').classList.toggle('hidden',secondary);
+  $('portfolio-nav').classList.toggle('hidden',!secondary);
+  $('analysis-return').classList.toggle('hidden',!secondary);
+  for(const key of pages)if(key!=='agenda')$(key).classList.toggle('hidden',key!==(name==='agenda'?'calendar':name));
   document.querySelectorAll('nav [data-tab]').forEach(button=>{
     const active=button.dataset.tab===(['settings','transactions'].includes(name)?'home':name);
     button.classList.toggle('active',active);
@@ -124,8 +129,9 @@ document.addEventListener('mp-company-open',e=>markDialog('company-dialog',e.det
 window.addEventListener('popstate',e=>{
   const state=e.state||{};
   for(const d of document.querySelectorAll('dialog[open]'))if(d.id!==state.mpDialog)d.close();
-  if(activePage!==(state.mpPage||'home'))displayPage(state.mpPage||'home');
+  if(activePage!==(state.mpPage||'discovery'))displayPage(state.mpPage||'discovery');
   if(state.mpDialog==='thesis-dialog')window.MPConvictionUI?.reopen(state.target);
+  if(state.mpDialog==='report-dialog')window.MPDiscoveryUI?.report(state.target);
   if(state.mpDialog==='strategy-dialog')window.MPStrategyUI?.open();
   if(state.mpDialog==='position-dialog')openPosition(state.target);
   if(state.mpDialog==='refresh-dialog')openSheet('refresh-dialog');
@@ -141,8 +147,8 @@ for(const evt of ['mp-catalog','mp-watch','mp-calendar','mp-portfolio','mp-keys'
   document.addEventListener(evt,()=>{if(activePage==='favorites')drawFavorites();if(activePage==='home')drawHomeEvent();if(activePage==='settings')sourceInfo();});
 }
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-const initial=history.state?.mpPage||'home';
-history.replaceState({mpPage:initial},'');displayPage(initial);
+const initial=history.state?.mpPage||(location.hash==='#portefeuille'?'home':'discovery');
+history.replaceState({mpPage:initial},'',location.hash==='#portefeuille'?location.pathname+location.search:location.href);displayPage(initial);
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
   let start=null;
   document.addEventListener('touchstart',e=>{
